@@ -1,0 +1,378 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CricAuctionMate</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="claude:search" content="CricAuctionMate: cricket player auction portal for leagues, teams with logos, custom registration forms with photos, live bidding with budgets and max bids, and PDF squad reports.">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#1d2330;--mut:#6b7280;--ac:#ea580c;--bd:#e5e7eb}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1117;--card:#181b24;--tx:#e6e8ee;--mut:#9aa1ad;--ac:#fb923c;--bd:#2a2f3a}}
+:root[data-theme=dark]{--bg:#0f1117;--card:#181b24;--tx:#e6e8ee;--mut:#9aa1ad;--ac:#fb923c;--bd:#2a2f3a}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,sans-serif;padding:0 12px 40px}
+h2{margin:8px 0}h3{margin:4px 0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:10px 0}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end}
+.grid label{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:13px}
+input,select,textarea,button{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);box-sizing:border-box;max-width:100%}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer}
+button.ghost{background:transparent;color:var(--ac);border:1px solid var(--bd)}
+.logo{width:44px;height:44px;object-fit:cover;border-radius:8px;background:var(--bd)}
+.logo.sm{width:28px;height:28px}
+.big{width:140px;height:140px;object-fit:cover;border-radius:12px;background:var(--bd)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tabs button{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.auction{display:grid;grid-template-columns:minmax(280px,1fr) minmax(300px,1.2fr);gap:12px}
+@media(max-width:800px){.auction{grid-template-columns:1fr}}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}dt{color:var(--mut)}dd{margin:0}
+.qrow{padding:6px 8px;border-radius:6px;cursor:pointer}.qrow.on{background:var(--bd)}
+table{width:100%;border-collapse:collapse}
+td,th{padding:6px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}
+.tag{font-size:12px;padding:2px 6px;border-radius:6px;background:var(--bd)}
+.mut{color:var(--mut);font-size:13px}
+.ro-note{display:none;color:var(--mut);font-size:13px}
+body.ro .ro-note{display:block}
+body.ro form:not(.auth),body.ro button.ghost:not(.keep){display:none}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 14px;border-radius:8px;display:none;z-index:9}
+@media print{body{background:#fff;color:#000}.noprint,.tabs,header,.ro-note{display:none!important}.card,.squad{border:0}.squad{page-break-after:always}}
+.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:10;padding:12px}
+.modal .box{background:var(--card);border-radius:14px;padding:16px;max-width:620px;width:100%;max-height:90vh;overflow:auto}
+.modal .row>dl{flex:1;min-width:0}
+img.zoomable,.photo-empty{width:180px;height:180px;object-fit:cover;border-radius:12px;cursor:zoom-in;flex-shrink:0}
+.photo-empty{background:var(--bd);display:flex;align-items:center;justify-content:center;color:var(--mut);cursor:default}
+.zoom{position:fixed;inset:0;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:11}
+.zoomwrap{overflow:auto;max-width:96vw;max-height:78vh;display:flex;align-items:center;justify-content:center}
+.zoom img{max-width:90vw;max-height:76vh;object-fit:contain;transition:transform .15s}
+.zoombar{display:flex;gap:8px;align-items:center;margin-top:12px;color:#fff}
+.zoombar button.ghost{color:#fff;border-color:#fff}
+.brand{display:flex;align-items:center;gap:10px;background:linear-gradient(100deg,#9a3412,#ea580c);color:#fff;margin:0 -12px 6px;padding:12px 16px;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0002}
+.brand-logo{width:38px;height:38px;border-radius:10px;flex-shrink:0}
+.brand-name{font-size:20px;font-weight:800;letter-spacing:.2px}
+.brand-name b{color:#fde68a;font-weight:800}
+.brand-name span{color:#fff7ed}
+.brand-who{margin-left:auto;font-size:13px;opacity:.9}
+.brand-who a{color:#fde68a}
+.hero{background:linear-gradient(135deg,#9a3412,#c2410c 60%,#ea580c);color:#fff;border-radius:14px;padding:18px;margin:12px 0}
+.hero p{margin:4px 0 0;opacity:.9}
+.badge{display:inline-block;background:#f59e0b;color:#1f2937;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700}
+</style></head>
+<body>
+<header class=brand><img src="/logo.svg" alt="" class=brand-logo><span class=brand-name>Cric<b>Auction</b><span style="color:#fff7ed">Mate</span></span><span class=brand-who id=who></span></header>
+<div id="app"><p class=mut>Loading…</p></div>
+<div id="toast"></div>
+<script>
+const claude=window.claude,clone=o=>JSON.parse(JSON.stringify(o));
+const TYPES={text:'Text',number:'Number',textarea:'Long text',select:'Dropdown',photo:'Photo upload'};
+let DB=null,RO=true,ready=false,LEAGUES=[],LID=null,PLAYERS={},PSUB=null,LSUB=null,CURP=null,tab='teams',last={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const byQ=a=>a.slice().sort((x,y)=>x.seq-y.seq);
+const del=(arr,id)=>{const i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1)};
+const L=()=>{const m=LEAGUES.find(x=>x.id===LID);return m?{...m,players:PLAYERS[LID]||[]}:null};
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
+function readImg(file,max){return new Promise(res=>{if(!file)return res('');const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=()=>res('');im.src=r.result};r.readAsDataURL(file)})}
+const maxS=l=>l.maxSquad||l.size||0;
+const pname=p=>p.name||(p.data&&(p.data['Name']??Object.values(p.data)[0]))||'';
+const det=p=>p.nameKey===undefined?Object.entries(p.data||{}).slice(1):Object.entries(p.data||{}).filter(([k])=>k!==p.nameKey);
+const parseSteps=(s,min)=>{const out=String(s||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split(':').map(Number);return{from:a,step:b}}).filter(t=>t.from>=0&&t.step>0).sort((a,b)=>a.from-b.from);return out.length?out:[{from:0,step:min}]};
+const stepsText=l=>(l.steps||[]).map(t=>t.from+':'+t.step).join(', ');
+const stepAt=(l,v)=>{let s=l.min;for(const t of(l.steps||[]))if(v>=t.from)s=t.step;return s};
+const validBid=(l,p)=>{let c=l.min;while(c<p)c+=stepAt(l,c);return c===p};
+const floorBid=(l,m)=>{if(m<l.min)return 0;let c=l.min;while(c+stepAt(l,c)<=m)c+=stepAt(l,c);return c};
+function stats(l,tid){const mine=l.players.filter(p=>p.status==='sold'&&p.team===tid);const spent=mine.reduce((a,p)=>a+p.price,0);const left=l.budget-spent;const need=Math.max(0,(l.minSquad||0)-mine.length-1);const full=mine.length>=maxS(l);return{spent,left,count:mine.length,reserve:need*l.min,max:full?0:floorBid(l,left-need*l.min)}}
+function refresh(){if(!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||''))render()}
+
+// ---- storage: talks to the Flask/SQLite server ----
+const KEY=new URLSearchParams(location.search).get('k')||'';
+const qs=p=>'path='+encodeURIComponent(p)+(KEY?'&k='+encodeURIComponent(KEY):'');
+const api=(m,url,body)=>fetch(url,{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+ .then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Error '+r.status));return j});
+const mkDoc=p=>({set:d=>api('PUT','/api/doc?'+qs(p),d),delete:()=>api('DELETE','/api/doc?'+qs(p))});
+const mkCol=p=>({doc:id=>mkDoc(p+'/'+id),
+ onSnapshot(cb,err){let stop=false;const tick=()=>api('GET','/api/col?'+qs(p)).then(r=>{if(!stop)cb({docs:r.docs.map(d=>({id:d.id,data:()=>d.data}))})}).catch(e=>err&&err(e));
+  tick();const h=setInterval(tick,2000);return()=>{stop=true;clearInterval(h)}}});
+DB={doc:mkDoc,collection:mkCol};
+async function authSubmit(f,mode){
+ const r=await api('POST','/api/'+mode,{email:f.email.value,password:f.password.value,name:f.nm?f.nm.value:''}).catch(e=>({error:e.message}));
+ if(r.error)return toast(r.error);location.reload();
+}
+async function logout(){await api('POST','/api/logout');location.reload()}
+const LOGIN=`<div class=card><h3>Sign in to CricAuctionMate</h3><p class=mut>Run cricket player auctions for your league.</p><form class="grid auth" onsubmit="event.preventDefault()">
+ <input name=nm placeholder="Name (for new account)"><input name=email type=email placeholder="Email" required>
+ <input name=password type=password placeholder="Password (8+ characters)" required>
+ <button type=button onclick="authSubmit(this.form,'login')">Sign in</button>
+ <button type=button class="ghost keep" onclick="authSubmit(this.form,'signup')">Create account</button></form></div>
+ <p class=mut>Viewing a shared auction? Open the share link you were sent.</p>`;
+(async()=>{
+ const me=await fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json());
+ RO=!me.user; document.body.classList.toggle('ro',RO);
+ if(me.user)$('who').innerHTML=`· ${esc(me.user.name||me.user.email)} <a href="#" onclick="logout();return false">Sign out</a>`;
+ if(!me.user&&!KEY){$('app').innerHTML=LOGIN;return}
+ LSUB=DB.collection('leagues').onSnapshot(snap=>{LEAGUES=snap.docs.map(d=>({...clone(d.data()),id:d.id}));ready=true;refresh()},e=>toast(e.message));
+ render();
+})();
+function saveLeague(l){DB.doc('leagues/'+l.id).set({cur:l.cur||null,sale:l.sale||null,logo:l.logo||'',name:l.name,budget:l.budget,min:l.min,minSquad:l.minSquad,maxSquad:l.maxSquad,steps:l.steps,regOpen:!!l.regOpen,teams:l.teams,form:l.form}).catch(e=>toast(e.message))}
+function save(){const l=L();if(!l)return;saveLeague(l);
+ l.players.forEach(p=>{const s=JSON.stringify(p);if(last[p.id]!==s){last[p.id]=s;DB.doc(`leagues/${l.id}/players/${p.id}`).set(p).catch(e=>toast(e.message))}})}
+function watchPlayers(id){
+ PLAYERS[id]=PLAYERS[id]||[];if(PSUB)PSUB();
+ PSUB=DB.collection(`leagues/${id}/players`).onSnapshot(snap=>{
+  PLAYERS[id]=byQ(snap.docs.map(d=>{const p={...clone(d.data()),id:d.id};last[p.id]=JSON.stringify(p);return p}));refresh();
+ },e=>toast(e.message));
+}
+
+function render(){if(!DB)return;$('app').innerHTML=!ready?'<p class=mut>Loading…</p>':(LID&&L()?leagueView():dash())}
+function dash(){
+ return `<h2>Leagues</h2><p class=ro-note>You are viewing a shared auction (read-only).</p>
+ <div class=card><h3>New league</h3><form class=grid onsubmit="event.preventDefault();addLeague(this)">
+ <label>League name<input name=name required></label><label>Budget per team<input name=budget type=number min=1 required></label>
+ <label>Min bid (base)<input name=min type=number min=1 value=10 required></label>
+ <label>Min squad<input name=minS type=number min=1 value=8 required></label>
+ <label>Max squad<input name=maxS type=number min=1 value=11 required></label>
+ <label>Bid steps (from:step)<input name=steps value="0:10, 1000:200, 3000:500"></label>
+ <button>Create league</button></form></div>
+ ${LEAGUES.map(l=>`<div class="card row"><div class=row>${l.logo?`<img src="${l.logo}" class=logo>`:''}<div><b>${esc(l.name)}</b></div></div><div><div class=mut>${(l.teams||[]).length} teams · budget ${l.budget} · squad ${l.minSquad||0}–${maxS(l)}</div></div><div class=row><button onclick="openL('${l.id}')">Open</button><button class=ghost onclick="delLeague('${l.id}')">Delete</button></div></div>`).join('')||'<p class=mut>No leagues yet.</p>'}`;
+}
+function addLeague(f){
+ const min=+f.min.value,minSquad=+f.minS.value,maxSquad=+f.maxS.value;
+ if(minSquad>maxSquad)return toast('Min squad cannot be more than max squad');
+ const id=uid();
+ const l={id,name:f.name.value.trim(),budget:+f.budget.value,min,minSquad,maxSquad,steps:parseSteps(f.steps.value,min),regOpen:false,teams:[],
+ form:[{id:uid(),label:'Name',type:'text',req:true,title:true},{id:uid(),label:'Photo',type:'photo',req:true},
+ {id:uid(),label:'Position',type:'select',req:true,opts:['Batter','Bowler','All-rounder','Wicket-keeper']},{id:uid(),label:'Age',type:'number',req:false}]};
+ LEAGUES.push(l);saveLeague(l);openL(id);
+}
+function openL(id){LID=id;tab='teams';CURP=null;watchPlayers(id);render()}
+function back(){LID=null;if(PSUB)PSUB();PSUB=null;render()}
+function delLeague(id){
+ DB.doc('leagues/'+id).delete();
+ let u;u=DB.collection(`leagues/${id}/players`).onSnapshot(s=>{s.docs.forEach(d=>DB.doc(`leagues/${id}/players/${d.id}`).delete());if(u)u()},()=>{});
+ if(LID===id)back();
+}
+
+function leagueView(){
+ const l=L();
+ const tabs=[['teams','Teams'],['form','Registration form'],['players','Players'],['auction','Auction'],['squads','Squads & export'],['settings','Rules & sharing']];
+ const body={teams:teamsTab,form:formTab,players:playersTab,auction:auctionTab,squads:squadsTab,settings:settingsTab}[tab](l);
+ return `<div class=row><button onclick="back()">← Leagues</button><h2 style="margin:0">${esc(l.name)}</h2></div>
+ <p class=ro-note>Read-only view. Changes are made by the organiser.</p>
+ <div class="tabs noprint">${tabs.map(([k,n])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${n}</button>`).join('')}</div>${body}`;
+}
+function settingsTab(l){
+ const link=l.regToken?`${location.origin}/r/${l.regToken}`:'';
+ return `<div class="card noprint"><h3>Squad & bidding rules</h3><form class=grid onsubmit="event.preventDefault();saveSettings(this)">
+ <label>Min squad<input name=minS type=number min=1 value="${l.minSquad||''}"></label>
+ <label>Max squad<input name=maxS type=number min=1 value="${maxS(l)}"></label>
+ <label>Base / min bid<input name=min type=number min=1 value="${l.min}"></label>
+ <label>Bid steps (from:step)<input name=steps value="${esc(stepsText(l))}"></label>
+ <label class=mut><input type=checkbox name=reg ${l.regOpen?'checked':''} style="width:auto"> Accept player self-registration</label>
+ <button>Save settings</button></form>
+ <p class=mut>Bid steps: from each threshold, bids move in that step. "0:10, 1000:200, 3000:500" means steps of 10 up to 1000, then 200 up to 3000, then 500.
+ A team's max bid keeps enough money aside to fill its minimum squad at the base price.</p></div>
+ <div class="card noprint"><h3>League logo</h3><p class=mut>Shown on the league list, on the registration form, and at the top of PDF squad reports.</p>
+ <form class=grid onsubmit="event.preventDefault();saveLogo(this)"><label>Logo image<input name=logo type=file accept="image/*" required></label><button>Upload logo</button></form>
+ <div class=row style="margin-top:8px">${l.logo?`<img src="${l.logo}" class=logo style="width:72px;height:72px">`:'<span class=mut>No logo yet</span>'}</div></div>
+ <div class="card noprint"><h3>Player registration link</h3>${link?`<input value="${link}" readonly style="width:100%"><p><button onclick="navigator.clipboard?.writeText('${link}');toast('Link copied')">Copy link</button> <a href="${link}" target=_blank>Open form</a></p>`:'<p class=mut>Save settings to create the link.</p>'}
+ <p class=mut>Anyone with this link can register while registration is on. Registrations appear in the Players tab. Turn registration off to stop new entries.</p></div>`;
+}
+function saveSettings(f){
+ const m=LEAGUES.find(x=>x.id===LID);const min=+f.min.value,minSquad=+f.minS.value,maxSquad=+f.maxS.value;
+ if(minSquad>maxSquad)return toast('Min squad cannot be more than max squad');
+ Object.assign(m,{min,minSquad,maxSquad,steps:parseSteps(f.steps.value,min),regOpen:f.reg.checked});
+ save();render();toast('Saved. Link appears in a moment if new.');
+}
+function teamsTab(l){
+ return `<div class="card noprint"><form class=grid onsubmit="event.preventDefault();addTeam(this)"><input name=name placeholder="Team name" required><label>Logo<input name=logo type=file accept="image/*"></label><button>Add team</button></form></div>
+ ${l.teams.map(t=>`<div class="card row"><div class=row>${t.logo?`<img src="${t.logo}" class=logo>`:'<div class=logo></div>'}<div><b>${esc(t.name)}</b><div class=mut>Purse left: ${stats(l,t.id).left}</div></div></div><button class="ghost noprint" onclick="delTeam('${t.id}')">Remove</button></div>`).join('')||'<p class=mut>No teams yet.</p>'}`;
+}
+async function addTeam(f){const l=L();const logo=await readImg(f.logo.files[0],160);l.teams.push({id:uid(),name:f.name.value.trim(),logo});save();render()}
+function delTeam(id){const l=L();del(l.teams,id);l.players.forEach(p=>{if(p.team===id){p.status='pending';p.team=null;p.price=0}});save();render()}
+
+function formTab(l){
+ return `${regLinkCard(l)}<div class="card noprint"><h3>Add a field</h3><form class=grid onsubmit="event.preventDefault();addField(this)">
+ <input name=label placeholder="Field label (e.g. Batting style)" required>
+ <select name=type onchange="this.form.opts.style.display=this.value==='select'?'':'none'">${Object.entries(TYPES).map(([k,v])=>`<option value=${k}>${v}</option>`).join('')}</select>
+ <input name=opts placeholder="Options, comma separated" style="display:none">
+ <label class=mut><input type=checkbox name=req style="width:auto"> Required</label>
+ <label class=mut><input type=checkbox name=title style="width:auto"> Player name field</label><button>Add field</button></form></div>
+ ${l.form.map(f=>`<div class="card row"><div><b>${esc(f.label)}</b> <span class=mut>${TYPES[f.type]} · ${f.req?'required':'optional'}${f.title?' · shown as player name':''}${f.opts?' · '+esc(f.opts.join(', ')):''}</span></div><div class="row noprint"><button class=ghost onclick="toggleReq('${f.id}')">Make ${f.req?'optional':'required'}</button><button class=ghost onclick="setTitle('${f.id}')">Use as name</button><button class=ghost onclick="delField('${f.id}')">Remove</button></div></div>`).join('')}`;
+}
+function toggleReq(id){const f=L().form.find(x=>x.id===id);f.req=!f.req;save();render()}
+function setTitle(id){const l=L();l.form.forEach(x=>x.title=x.id===id);save();render()}
+function addField(f){const l=L();const t=f.title.checked;if(t)l.form.forEach(x=>x.title=false);l.form.push({id:uid(),label:f.label.value.trim(),type:f.type.value,req:f.req.checked,title:t,opts:f.type.value==='select'?f.opts.value.split(',').map(s=>s.trim()).filter(Boolean):null});save();render()}
+function delField(id){const l=L();del(l.form,id);save();render()}
+
+function fieldInput(x){
+ const n='f_'+x.id,r=x.req?'required':'';
+ if(x.type==='select')return `<select name="${n}" ${r}><option value="">Choose</option>${x.opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select>`;
+ if(x.type==='photo')return `<input type=file accept="image/*" name="${n}" ${r}>`;
+ if(x.type==='textarea')return `<textarea name="${n}" ${r}></textarea>`;
+ return `<input name="${n}" type="${x.type==='number'?'number':'text'}" ${r}>`;
+}
+function playersTab(l){
+ return `${importCard(l)}<div class="card noprint"><h3>Register a player</h3><form onsubmit="event.preventDefault();regPlayer(this)" class=grid>
+ ${l.form.map(x=>`<label>${esc(x.label)}${x.req?' *':''}${fieldInput(x)}</label>`).join('')}<button>Register player</button></form></div>
+ <p class=mut>${l.players.length} registered · ${l.players.filter(p=>p.status!=='sold').length} in pool</p>
+ ${l.players.map(p=>`<div class="card row"><div class=row>${p.photo?`<img src="${p.photo}" class=logo>`:'<div class=logo></div>'}<div><b>${esc(pname(p))}</b> <span class=tag>${p.status}</span><div class=mut>${esc(det(p).map(([k,v])=>k+': '+v).join(' · '))}</div></div></div><button class="ghost keep" onclick="viewPlayer('${p.id}')">View</button> <button class="ghost noprint" onclick="delPlayer('${p.id}')">Delete</button></div>`).join('')}`;
+}
+async function regPlayer(f){
+ const l=L();const data={};let photo='';const tf=l.form.find(x=>x.title)||l.form.find(x=>x.type==='text');
+ for(const x of l.form){const el=f['f_'+x.id];if(x.type==='photo')photo=await readImg(el.files[0],320);else data[x.label]=el.value.trim()}
+ l.players.push({id:uid(),data,photo,status:'pending',team:null,price:0,seq:Date.now(),name:tf?data[tf.label]:'',nameKey:tf?tf.label:undefined});save();render();toast('Player registered');
+}
+function delPlayer(id){const l=L();del(l.players,id);if(CURP===id)CURP=null;delete last[id];DB.doc(`leagues/${l.id}/players/${id}`).delete();render()}
+
+function auctionTab(l){
+ if(!l.teams.length)return '<p class=mut>Add teams in the Teams tab first.</p>';
+ const pool=l.players.filter(p=>p.status!=='sold');
+ const p=pool.find(x=>x.id===CURP)||pool[0];
+ if(!p)return '<p class=mut>No players left in the pool.</p>';
+ CURP=p.id;
+ {const m=LEAGUES.find(x=>x.id===LID);if(m&&m.cur!==p.id){m.cur=p.id;save()}}
+ const rows=l.teams.map(t=>({t,...stats(l,t.id)}));
+ const log=l.players.filter(x=>x.status==='sold').sort((a,b)=>b.seq-a.seq).slice(0,8).map(x=>`<div class=row><span>${esc(pname(x))} → ${esc((l.teams.find(t=>t.id===x.team)||{}).name)} <b>${x.price}</b></span><button class="ghost noprint" onclick="undoSale('${x.id}')">Undo</button></div>`).join('')||'<p class=mut>No sales yet.</p>';
+ return `<p><a href="/live/${l.id}" target=_blank>▶ Open projector view</a> <span class=mut>(open it in a new window and press full screen or F)</span></p><div class=auction><div>
+  <div class=card><div class=row>${p.photo?`<img src="${p.photo}" class=zoomable title="Click to zoom" onclick="zoomPhoto('${p.id}')">`:'<div class=photo-empty>No photo</div>'}<div><span class=mut>Now auctioning · ${pool.length} in pool · base ${l.min}</span><h2 style="margin:4px 0">${esc(pname(p)||'Player')}</h2><button class="ghost keep" onclick="viewPlayer('${p.id}')">Full details</button></div></div>
+  <dl style="margin-top:12px">${det(p).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)||'—'}</dd>`).join('')}</dl></div>
+  <div class=card><div class=mut>Queue</div>${pool.map(q=>`<div class="qrow ${q.id===p.id?'on':''}" onclick="pick('${q.id}')">${esc(pname(q)||'')} ${q.status==='unsold'?'<span class=mut>(unsold)</span>':''}</div>`).join('')}</div>
+ </div><div>
+  <div class=card><table><tr><th></th><th>Team</th><th>Purse</th><th>Squad</th><th>Max bid</th></tr>
+  ${rows.map(r=>`<tr><td>${r.t.logo?`<img src="${r.t.logo}" class="logo sm">`:''}</td><td>${esc(r.t.name)}</td><td>${r.left}</td><td>${r.count}/${maxS(l)}</td><td><b>${r.max}</b></td></tr>`).join('')}</table></div>
+  <div class=card><h3>Sell this player</h3><form onsubmit="event.preventDefault();sell(this,'${p.id}')" class=grid>
+  <label>Team<select name=team>${rows.map(r=>`<option value="${r.t.id}" ${r.max<l.min?'disabled':''}>${esc(r.t.name)} (max ${r.max})</option>`).join('')}</select></label>
+  <label>Price<input name=price type=number min=${l.min} value=${l.min} required></label>
+  <div class=row><button>Sold</button><button type=button class=ghost onclick="unsold('${p.id}')">Unsold / pass</button></div></form></div>
+  <div class=card><div class=mut>Sold log</div>${log}</div>
+ </div></div>`;
+}
+function pick(id){CURP=id;const m=LEAGUES.find(x=>x.id===LID);m.cur=id;save();render()}
+function sell(f,pid){
+ const l=L();const tid=f.team.value,price=+f.price.value,s=stats(l,tid);const p=l.players.find(x=>x.id===pid);
+ const tn=(l.teams.find(t=>t.id===tid)||{}).name;
+ if(price<l.min)return toast(`Minimum bid is ${l.min}`);
+ if(!validBid(l,price))return toast(`Bids must follow the step rules (${stepsText(l)})`);
+ if(s.max<=0)return toast(`${tn} has a full squad`);
+ if(price>s.max)return toast(`${tn} can spend at most ${s.max} on this player`);
+ Object.assign(p,{status:'sold',team:tid,price});CURP=null;const m=LEAGUES.find(x=>x.id===LID);m.cur=null;m.sale={pid:pid,ts:Date.now()};save();render();toast('Sold!');
+}
+function unsold(pid){const l=L();const p=l.players.find(x=>x.id===pid);p.status='unsold';p.seq=Date.now();CURP=null;{const m=LEAGUES.find(x=>x.id===LID);m.cur=null;}save();render()}
+function undoSale(pid){const l=L();Object.assign(l.players.find(x=>x.id===pid),{status:'pending',team:null,price:0});save();render()}
+
+function squadRows(l){return l.teams.map(t=>({t,s:stats(l,t.id),mine:l.players.filter(p=>p.status==='sold'&&p.team===t.id)}))}
+function squadsTab(l){
+ return `<div class="row noprint"><h2 style="margin:0">${esc(l.name)} · Squads</h2><div class=row><button onclick="exportPdf('')">Export all squads (PDF)</button><button class=ghost onclick="exportCSV()">Export CSV</button></div></div>
+ ${squadRows(l).map(({t,s,mine})=>`<section class=squad><div class=row>${t.logo?`<img src="${t.logo}" class=logo>`:''}<h3>${esc(t.name)}</h3><span class=mut>${mine.length}/${maxS(l)} players · spent ${s.spent} · left ${s.left}</span><button class="noprint" onclick="exportPdf('${t.id}')">Export this squad (PDF)</button></div>
+ <table><tr><th>Photo</th><th>Player</th><th>Details</th><th>Price</th><th class=noprint></th></tr>
+ ${mine.map(p=>`<tr><td>${p.photo?`<img src="${p.photo}" class=logo>`:''}</td><td><a href="#" onclick="viewPlayer('${p.id}');return false">${esc(pname(p))}</a></td><td>${esc(det(p).map(([k,v])=>k+': '+v).join(' · '))}</td><td>${p.price}</td><td class=noprint><button class=ghost onclick="undoSale('${p.id}')">Undo</button></td></tr>`).join('')||'<tr><td colspan=5 class=mut>No players yet</td></tr>'}
+ </table></section>`).join('')||'<p class=mut>No teams yet.</p>'}`;
+}
+function download(name,mime,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+async function exportPdf(tid){
+ const l=L();const q=new URLSearchParams();if(tid)q.set('team',tid);if(KEY)q.set('k',KEY);
+ const r=await fetch(`/api/export/${encodeURIComponent(l.id)}/squads.pdf?${q}`,{credentials:'same-origin'});
+ if(!r.ok)return toast('Export failed: '+((await r.json().catch(()=>({}))).error||r.status));
+ const t=tid?(l.teams.find(x=>x.id===tid)||{}).name:'';
+ const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=((t||l.name)+'-squads').replace(/[^\w\- ]/g,'')+'.pdf';a.click();
+}
+async function saveLogo(f){
+ const m=LEAGUES.find(x=>x.id===LID);const file=f.logo.files[0];if(!file)return toast('Choose an image first');
+ m.logo=await readImg(file,200);save();render();toast('Logo saved');
+}
+function download(name,mime,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+let IMP=null;
+function regLinkCard(l){
+ const link=l.regToken?`${location.origin}/r/${l.regToken}`:'';
+ if(!link) return `<div class="card noprint"><h3>Registration link</h3><p class=mut>Open Rules & sharing and press Save settings to create the link.</p></div>`;
+ const msg=`Register for ${l.name}: ${link}`;
+ return `<div class="card noprint"><h3>Registration form link</h3>
+  <p class=mut>${l.regOpen?'Registration is open. Share this link so players can register themselves:':'Registration is closed. Turn it on in Rules & sharing.'}</p>
+  <input value="${link}" readonly style="width:100%">
+  <div class=row style="margin-top:8px"><button onclick="copyLink('${link}')">Copy link</button><a href="https://wa.me/?text=${encodeURIComponent(msg)}" target=_blank>Share on WhatsApp</a><a href="${link}" target=_blank>Open form</a></div></div>`;
+}
+function copyLink(t){navigator.clipboard?.writeText(t).then(()=>toast('Link copied'),()=>toast('Copy not allowed here'))}
+function importCard(l){
+ if(!IMP) return `<div class="card noprint"><h3>Import players from CSV or Excel</h3><p class=mut>Upload a file from any spreadsheet or auction app (CSV or .xlsx). Next, match its columns to your registration fields.</p>
+ <form class=grid onsubmit="event.preventDefault();readImport(this)"><label>File (.csv or .xlsx)<input name=file type=file accept=".csv,.xlsx,.xlsm" required></label><button>Read file</button></form></div>`;
+ const fields=l.form.filter(x=>x.type!=='photo');
+ const opts=sel=>`<option value="">— skip —</option>`+IMP.headers.map((h,i)=>`<option value="${i}" ${String(sel)===String(i)?'selected':''}>${esc(h||('Column '+(i+1)))}</option>`).join('');
+ return `<div class="card noprint"><h3>Match columns</h3>
+  <p class=mut>${IMP.total} player rows found${IMP.total>1000?' (first 1000 will be imported)':''}. Choose which file column fills each field. Photos can't be imported from files; add them afterwards.</p>
+  <table>${fields.map(x=>`<tr><td>${esc(x.label)}${x.req?' *':''}${x.title?' <span class=tag>player name</span>':''}</td><td><select data-f="${x.id}" onchange="IMP.map[this.dataset.f]=this.value">${opts(IMP.map[x.id])}</select></td></tr>`).join('')}</table>
+  <p class=mut>Preview: ${IMP.rows.slice(0,2).map(r=>esc(r.slice(0,4).join(' | '))).join('  ·  ')}</p>
+  <div class=row><button onclick="runImport()">Import players</button><button class=ghost onclick="IMP=null;render()">Cancel</button></div></div>`;
+}
+async function readImport(f){
+ const file=f.file.files[0]; if(!file) return toast('Choose a file');
+ const fd=new FormData(); fd.append('file',file);
+ const r=await fetch('/api/import/parse',{method:'POST',body:fd,credentials:'same-origin'});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok) return toast(j.error||'Could not read the file');
+ const l=L(),map={};
+ const norm=x=>String(x).trim().toLowerCase();
+ l.form.filter(x=>x.type!=='photo').forEach(x=>{
+  let i=j.headers.findIndex(h=>norm(h)===norm(x.label));
+  if(i<0) i=j.headers.findIndex(h=>norm(h).includes(norm(x.label)));
+  map[x.id]=i>=0?String(i):'';
+ });
+ IMP={headers:j.headers,rows:j.rows,total:j.total,map}; render();
+}
+function runImport(){
+ const l=L(); const fields=l.form.filter(x=>x.type!=='photo');
+ const tf=l.form.find(x=>x.title)||fields[0];
+ let added=0,skipped=0;
+ IMP.rows.slice(0,1000).forEach(r=>{
+  const data={};
+  fields.forEach(x=>{const i=IMP.map[x.id];data[x.label]=(i===''||i===undefined)?'':String(r[+i]??'').trim()});
+  const missing=fields.some(x=>x.req&&!data[x.label]);
+  if(missing||!(tf&&data[tf.label])){skipped++;return}
+  l.players.push({id:uid(),data,photo:'',status:'pending',team:null,price:0,seq:Date.now()+added,name:tf?data[tf.label]:'',nameKey:tf?tf.label:undefined});
+  added++;
+ });
+ save(); IMP=null; render();
+ toast(`Imported ${added} players${skipped?`, skipped ${skipped} with missing required fields`:''}`);
+}
+function exportCSV(){
+ const l=L();const fields=l.form.filter(x=>x.type!=='photo');const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=[['Team',...fields.map(x=>x.label),'Price'].map(q).join(',')];
+ squadRows(l).forEach(({t,mine})=>mine.forEach(p=>rows.push([t.name,...fields.map(x=>p.data[x.label]),p.price].map(q).join(','))));
+ download(`${l.name}-squads.csv`,'text/csv',"\ufeff"+rows.join('\n'));
+}
+function exportHTML(){
+ const l=L();const fields=l.form.filter(x=>x.type!=='photo');
+ const body=squadRows(l).map(({t,s,mine})=>`<section class=squad><div class=row>${t.logo?`<img src="${t.logo}" class=logo>`:''}<h2>${esc(t.name)}</h2><span>${mine.length} players · spent ${s.spent} · left ${s.left}</span></div>
+ <table><tr><th>Photo</th>${fields.map(x=>`<th>${esc(x.label)}</th>`).join('')}<th>Price</th></tr>
+ ${mine.map(p=>`<tr><td>${p.photo?`<img src="${p.photo}" class=photo>`:''}</td>${fields.map(x=>`<td>${esc(p.data[x.label])}</td>`).join('')}<td>${p.price}</td></tr>`).join('')}</table></section>`).join('');
+ const html=`<!doctype html><html><head><meta charset=utf-8><title>${esc(l.name)} squads</title><style>body{font:14px system-ui;margin:24px;color:#111}.squad{page-break-after:always;margin-bottom:24px}.row{display:flex;align-items:center;gap:12px}.logo{width:64px;height:64px;object-fit:contain}.photo{width:48px;height:48px;object-fit:cover;border-radius:6px}table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}</style></head><body><h1>${esc(l.name)} · Squads</h1>${body}</body></html>`;
+ download(`${l.name}-squads.html`,'text/html',html);
+}
+
+function viewPlayer(pid){
+ const p=(PLAYERS[LID]||[]).find(x=>x.id===pid);if(!p)return;
+ const l=L();const team=l.teams.find(t=>t.id===p.team);
+ const fields=(p.nameKey===undefined?Object.entries(p.data||{}).slice(1):Object.entries(p.data||{}).filter(([k])=>k!==p.nameKey));
+ const rows=[['Status',p.status==='sold'?`Sold to ${team?team.name:'—'} for ${p.price}`:(p.status==='unsold'?'Unsold / passed':'In pool')],...fields.map(([k,v])=>[k,v||'—'])];
+ closeModal();
+ const m=document.createElement('div');m.className='modal';m.id='modal';
+ m.onclick=e=>{if(e.target===m)closeModal()};
+ m.innerHTML=`<div class=box><div class=row><h2 style="margin:0">${esc(pname(p)||'Player')}</h2><button class="ghost keep" onclick="closeModal()">Close</button></div>
+ <div class=row style="margin-top:12px;align-items:flex-start">${p.photo?`<img src="${p.photo}" class=zoomable title="Click to zoom" onclick="zoomPhoto('${p.id}')">`:'<div class=photo-empty>No photo</div>'}
+ <dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div></div>`;
+ document.body.appendChild(m);
+}
+function closeModal(){document.getElementById('modal')?.remove();document.getElementById('zoom')?.remove()}
+function zoomPhoto(pid){
+ const p=(PLAYERS[LID]||[]).find(x=>x.id===pid);if(!p||!p.photo)return;
+ document.getElementById('zoom')?.remove();
+ const z=document.createElement('div');z.className='zoom';z.id='zoom';
+ z.innerHTML=`<div class=zoomwrap><img src="${p.photo}" alt=""></div><div class=zoombar><button class="ghost keep" data-a=out>−</button><span id=zl>100%</span><button data-a=in>+</button><button class="ghost keep" data-a=reset>Reset</button><button class="ghost keep" data-a=close>Close</button></div>`;
+ let s=1;const img=z.querySelector('img');
+ const set=v=>{s=Math.min(4,Math.max(1,Math.round(v*10)/10));img.style.transform=`scale(${s})`;z.querySelector('#zl').textContent=Math.round(s*100)+'%'};
+ z.onclick=e=>{const a=e.target.dataset.a;if(a==='in')set(s+.5);else if(a==='out')set(s-.5);else if(a==='reset')set(1);else if(a==='close'||e.target===z)z.remove()};
+ z.addEventListener('wheel',e=>{e.preventDefault();set(s+(e.deltaY<0?.2:-.2))},{passive:false});
+ document.body.appendChild(z);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('zoom'))document.getElementById('zoom').remove();else closeModal()}});
+</script>
+</body></html>

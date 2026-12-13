@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Player registration · CricAuctionMate</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+body{font:15px system-ui,sans-serif;background:#f6f7fb;margin:0;padding:16px;color:#1d2330}
+.card{max-width:520px;margin:20px auto;background:#fff;border-radius:14px;padding:20px;box-shadow:0 1px 3px #0001}
+label{display:block;margin:14px 0 4px;font-weight:600}
+input,select,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;font:inherit}
+button{width:100%;padding:12px;margin-top:18px;border:0;border-radius:8px;background:#ea580c;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.6}.mut{color:#666}.err{color:#dc2626;margin-top:10px}
+.brandbar{max-width:520px;margin:16px auto 0;display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;color:#9a3412}
+.brandbar b{color:#9a3412}.brandbar span span{color:#ea580c}.bl{width:36px;height:36px;border-radius:10px}
+.lg{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto 10px;border-radius:14px}
+</style></head>
+<body>
+<div class="brandbar"><img src="/logo.svg" alt="" class="bl"><span>Cric<b>Auction</b><span>Mate</span></span></div>
+<div class="card" id="box">Loading…</div>
+<script>
+const token=location.pathname.split('/').pop();
+const box=document.getElementById('box');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function readImg(file,max){return new Promise(res=>{if(!file)return res('');const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=()=>res('');im.src=r.result};r.readAsDataURL(file)})}
+function field(x){
+  const n='f_'+x.id,r=x.req?'required':'',lab=`<label>${esc(x.label)}${x.req?' *':''}</label>`;
+  if(x.type==='select')return lab+`<select name="${n}" ${r}><option value="">Choose</option>${x.opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select>`;
+  if(x.type==='photo')return lab+`<input type=file accept="image/*" name="${n}" ${r}>`;
+  if(x.type==='textarea')return lab+`<textarea name="${n}" ${r}></textarea>`;
+  return lab+`<input name="${n}" type="${x.type==='number'?'number':'text'}" ${r}>`;
+}
+fetch('/api/reg/'+encodeURIComponent(token)).then(async r=>({ok:r.ok,j:await r.json()})).then(({ok,j})=>{
+  if(!ok){box.innerHTML=`<h3>Link not available</h3><p class=mut>${esc(j.error)}</p>`;return}
+  if(!j.open){box.innerHTML=`<h2>${esc(j.name)}</h2><p class=mut>Registration is closed right now.</p>`;return}
+  box.innerHTML=`${j.logo?`<img src="${j.logo}" class=lg alt="">`:''}<h2 style="margin-top:0;text-align:center">${esc(j.name)}</h2><p class=mut>Register as a player</p><form id=f>${j.form.map(field).join('')}<button>Register</button></form>`;
+  const f=document.getElementById('f');
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const btn=f.querySelector('button');btn.disabled=true;f.querySelector('.err')?.remove();
+    const data={};
+    for(const x of j.form){const el=f.elements['f_'+x.id];data[x.id]=x.type==='photo'?await readImg(el.files[0],320):el.value}
+    const r=await fetch('/api/reg/'+encodeURIComponent(token),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})});
+    const out=await r.json().catch(()=>({}));
+    if(!r.ok){btn.disabled=false;btn.insertAdjacentHTML('afterend',`<p class=err>${esc(out.error||'Could not register')}</p>`);return}
+    box.innerHTML=`<h2>Thank you!</h2><p class=mut>You are registered. The organiser will add you to the auction.</p>`;
+  };
+});
+</script>
+</body></html>
