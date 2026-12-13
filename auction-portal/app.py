@@ -156,7 +156,8 @@ def get_col():
         if path == 'leagues' and uid and d.get('owner') != uid:
             continue  # signed-in organisers see their own leagues only
         if path == 'leagues' and d.get('owner') != uid:
-            d.pop('regToken', None)  # only the owner may see the registration link
+            d.pop('regToken', None)  # only the owner may see the secret links
+            d.pop('viewToken', None)
         out.append({'id': rest, 'data': d})
     return jsonify(docs=out)
 
@@ -177,6 +178,7 @@ def put_doc():
         prev = json.loads(prev['data']) if prev else {}
         data['owner'] = prev.get('owner') or uid  # the server sets ownership, never the browser
         data['regToken'] = prev.get('regToken') or secrets.token_urlsafe(16)  # secret link for self-registration
+        data['viewToken'] = prev.get('viewToken') or secrets.token_urlsafe(16)  # public live-view link
     run('INSERT INTO docs(path,data,updated) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data, updated=excluded.updated',
         (path, json.dumps(data), time.time()))
     return jsonify(ok=True)
@@ -195,21 +197,44 @@ def delete_doc():
     return jsonify(ok=True)
 
 
-def league_by_token(token):
-    """Find a league by its secret registration token (scans league documents only)."""
+def find_league(field, token):
+    """Find a league whose secret field (regToken or viewToken) matches. Scans league documents only."""
     for r in run("SELECT path,data FROM docs WHERE substr(path,1,8)='leagues/'", fetch=True):
         lid = r['path'][8:]
         if '/' in lid:
             continue
         d = json.loads(r['data'])
-        if d.get('regToken') and hmac.compare_digest(d['regToken'], token):
+        if d.get(field) and hmac.compare_digest(d[field], token):
             return lid, d
     return None, None
+
+
+def league_by_token(token):
+    return find_league('regToken', token)
 
 
 @app.get('/live/<lid>')
 def live_page(lid):
     return send_from_directory(app.static_folder, 'live.html')
+
+
+@app.get('/v/<token>')
+def public_view_page(token):
+    return send_from_directory(app.static_folder, 'live.html')
+
+
+@app.get('/api/public/<token>')
+def public_league(token):
+    lid, d = find_league('viewToken', token)
+    if not d:
+        return err('This auction link is not valid', 404)
+    league = {k: d.get(k) for k in ['name', 'logo', 'budget', 'min', 'minSquad', 'maxSquad', 'size',
+                                    'steps', 'teams', 'cur', 'sale', 'form']}
+    prefix = 'leagues/%s/players/' % lid
+    rows = run('SELECT data FROM docs WHERE substr(path,1,CAST(? AS INTEGER))=?', (len(prefix), prefix), fetch=True)
+    players = [{k: p.get(k) for k in ['id', 'data', 'photo', 'status', 'team', 'price', 'seq', 'name', 'nameKey']}
+               for p in (json.loads(r['data']) for r in rows)]
+    return jsonify(league=league, players=players)
 
 
 @app.get('/r/<token>')
