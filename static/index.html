@@ -171,6 +171,7 @@ function settingsTab(l){
  <button>Save settings</button></form>
  <p class=mut>Bid steps: from each threshold, bids move in that step. "0:10, 1000:200, 3000:500" means steps of 10 up to 1000, then 200 up to 3000, then 500.
  A team's max bid keeps enough money aside to fill its minimum squad at the base price.</p></div>
+${viewCard(l)}
  <div class="card noprint"><h3>League logo</h3><p class=mut>Shown on the league list, on the registration form, and at the top of PDF squad reports.</p>
  <form class=grid onsubmit="event.preventDefault();saveLogo(this)"><label>Logo image<input name=logo type=file accept="image/*" required></label><button>Upload logo</button></form>
  <div class=row style="margin-top:8px">${l.logo?`<img src="${l.logo}" class=logo style="width:72px;height:72px">`:'<span class=mut>No logo yet</span>'}</div></div>
@@ -290,6 +291,15 @@ function regLinkCard(l){
   <p class=mut>${l.regOpen?'Registration is open. Share this link so players can register themselves:':'Registration is closed. Turn it on in Rules & sharing.'}</p>
   <input value="${link}" readonly style="width:100%">
   <div class=row style="margin-top:8px"><button onclick="copyLink('${link}')">Copy link</button><a href="https://wa.me/?text=${encodeURIComponent(msg)}" target=_blank>Share on WhatsApp</a><a href="${link}" target=_blank>Open form</a></div></div>`;
+}
+function viewCard(l){
+ const link=l.viewToken?`${location.origin}/v/${l.viewToken}`:'';
+ if(!link) return `<div class="card noprint"><h3>Public auction link</h3><p class=mut>Press Save settings below to create the public link.</p></div>`;
+ const msg=`Watch the live auction: ${l.name} ${link}`;
+ return `<div class="card noprint"><h3>Public auction link</h3>
+  <p class=mut>Anyone with this link can watch the live auction. No sign-in needed, and they can't make changes.</p>
+  <input value="${link}" readonly style="width:100%">
+  <div class=row style="margin-top:8px"><button onclick="copyLink('${link}')">Copy link</button><a href="https://wa.me/?text=${encodeURIComponent(msg)}" target=_blank>Share on WhatsApp</a><a href="${link}" target=_blank>Open</a></div></div>`;
 }
 function copyLink(t){navigator.clipboard?.writeText(t).then(()=>toast('Link copied'),()=>toast('Copy not allowed here'))}
 function importCard(l){

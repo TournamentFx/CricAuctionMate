@@ -63,7 +63,6 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:6}
 <button class="fs" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">⛶ Full screen (F)</button>
 <script>
 const K=new URLSearchParams(location.search).get('k')||'';
-const LID=decodeURIComponent(location.pathname.split('/').pop());
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Math.round(n||0).toLocaleString('en-IN');
@@ -139,18 +138,32 @@ function celebrate(sale){
  document.body.appendChild(o);confetti();
  setTimeout(()=>o.remove(),5200);
 }
-async function load(){
+const PARTS=location.pathname.split('/');
+const PUBLIC=PARTS[1]==='v';                 // /v/<token> = public link, no sign-in needed
+const TOKEN=decodeURIComponent(PARTS[PARTS.length-1]);
+async function fetchLeague(){
+ if(PUBLIC){
+  const r=await fetch('/api/public/'+encodeURIComponent(TOKEN));
+  if(!r.ok) return {error:r.status===404?'This auction link is not valid.':'Could not load the auction.'};
+  const j=await r.json(); const lg={...j.league,players:j.players}; return {lg};
+ }
  const q=K?'&k='+encodeURIComponent(K):'';
+ const r=await fetch('/api/col?path=leagues'+q,{credentials:'same-origin'});
+ if(!r.ok) return {error:r.status===401?'Sign in to CricAuctionMate, or open the shared link with its key.':'Could not load the auction.'};
+ const lg=(await r.json()).docs.map(d=>({...d.data,id:d.id})).find(x=>x.id===TOKEN);
+ if(!lg) return {error:'Auction not found.'};
+ const pr=await fetch('/api/col?path=leagues/'+encodeURIComponent(TOKEN)+'/players'+q,{credentials:'same-origin'}).then(x=>x.json());
+ lg.players=pr.docs.map(d=>({...d.data,id:d.id})).sort((a,b)=>a.seq-b.seq);
+ return {lg};
+}
+async function load(){
  try{
-  const r=await fetch('/api/col?path=leagues'+q,{credentials:'same-origin'});
-  if(!r.ok){ if(!built) showMsg(r.status===401?'Sign in to CricAuctionMate, or open the shared link with its key.':'Could not load the auction.'); return }
-  const lg=(await r.json()).docs.map(d=>({...d.data,id:d.id})).find(x=>x.id===LID);
-  if(!lg){ showMsg('Auction not found.'); return }
-  const pr=await fetch('/api/col?path=leagues/'+encodeURIComponent(LID)+'/players'+q,{credentials:'same-origin'}).then(x=>x.json());
-  lg.players=pr.docs.map(d=>({...d.data,id:d.id})).sort((a,b)=>a.seq-b.seq);
+  const res=await fetchLeague();
+  if(res.error){ if(!built) showMsg(res.error); return }
+  const lg=res.lg; lg.players=(lg.players||[]).slice().sort((a,b)=>a.seq-b.seq);
   state=lg;
   const sale=lg.sale||null;
-  if(saleTs===undefined){ saleTs=sale?sale.ts:0 }   // do not celebrate old sales on first load
+  if(saleTs===undefined){ saleTs=sale?sale.ts:0 }
   else if(sale && sale.ts!==saleTs){ saleTs=sale.ts; celebrate(sale) }
   render();
  }catch(e){ if(!built) showMsg('Connection problem. Retrying…') }
