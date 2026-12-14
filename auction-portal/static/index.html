@@ -115,7 +115,13 @@ const stepAt=(l,v)=>{let s=l.min;for(const t of(l.steps||[]))if(v>=t.from)s=t.st
 const validBid=(l,p)=>{let c=l.min;while(c<p)c+=stepAt(l,c);return c===p};
 const floorBid=(l,m)=>{if(m<l.min)return 0;let c=l.min;while(c+stepAt(l,c)<=m)c+=stepAt(l,c);return c};
 function stats(l,tid){const mine=l.players.filter(p=>p.status==='sold'&&p.team===tid);const spent=mine.reduce((a,p)=>a+p.price,0);const left=l.budget-spent;const need=Math.max(0,(l.minSquad||0)-mine.length-1);const full=mine.length>=maxS(l);return{spent,left,count:mine.length,reserve:need*l.min,max:full?0:floorBid(l,left-need*l.min)}}
-function refresh(){if(!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||''))render()}
+let LASTUI=0,SELL={team:null,price:null};
+['input','change','focusin','pointerdown'].forEach(ev=>document.addEventListener(ev,()=>{LASTUI=Date.now()},true));
+function refresh(){
+ if(Date.now()-LASTUI<8000) return;                                   // organiser is busy: wait before redrawing
+ if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'')) return;
+ render();
+}
 
 // ---- storage: talks to the Flask/SQLite server ----
 const KEY=new URLSearchParams(location.search).get('k')||'';
@@ -282,8 +288,8 @@ function auctionTab(l){
   <div class=card><table><tr><th></th><th>Team</th><th>Purse</th><th>Squad</th><th>Max bid</th></tr>
   ${rows.map(r=>`<tr><td>${r.t.logo?`<img src="${r.t.logo}" class="logo sm">`:''}</td><td>${esc(r.t.name)}</td><td>${r.left}</td><td>${r.count}/${maxS(l)}</td><td><b>${r.max}</b></td></tr>`).join('')}</table></div>
   <div class=card><h3>Sell this player</h3><form onsubmit="event.preventDefault();sell(this,'${p.id}')" class=grid>
-  <label>Team<select name=team>${rows.map(r=>`<option value="${r.t.id}" ${r.max<l.min?'disabled':''}>${esc(r.t.name)} (max ${r.max})</option>`).join('')}</select></label>
-  <label>Price<input name=price type=number min=${l.min} value=${l.min} required></label>
+  <label>Team<select name=team onchange="SELL.team=this.value">${rows.map(r=>`<option value="${r.t.id}" ${(SELL.team?r.t.id===SELL.team:r===rows.find(x=>x.max>=l.min))?'selected':''} ${r.max<l.min?'disabled':''}>${esc(r.t.name)} (max ${r.max})</option>`).join('')}</select></label>
+  <label>Price<input name=price type=number min=${l.min} value="${SELL.price??l.min}" oninput="SELL.price=this.value" required></label>
   <div class=row><button>Sold</button><button type=button class=ghost onclick="unsold('${p.id}')">Unsold / pass</button></div></form></div>
   <div class=card><div class=mut>Sold log</div>${log}</div>
  </div></div>`;
@@ -345,7 +351,7 @@ function spinWheel(){
 }
 function useWinner(){
  if(!WHEEL.winner) return;
- CURP=WHEEL.winner;
+ CURP=WHEEL.winner;SELL.price=null;
  const m=LEAGUES.find(x=>x.id===LID); m.cur=WHEEL.winner; save();
  closeWheel(); render(); toast('Player is on the block');
 }
@@ -357,7 +363,7 @@ function sell(f,pid){
  if(!validBid(l,price))return toast(`Bids must follow the step rules (${stepsText(l)})`);
  if(s.max<=0)return toast(`${tn} has a full squad`);
  if(price>s.max)return toast(`${tn} can spend at most ${s.max} on this player`);
- Object.assign(p,{status:'sold',team:tid,price});CURP=null;const m=LEAGUES.find(x=>x.id===LID);m.cur=null;m.sale={pid:pid,ts:Date.now()};save();render();toast('Sold!');
+ Object.assign(p,{status:'sold',team:tid,price});CURP=null;SELL.price=null;const m=LEAGUES.find(x=>x.id===LID);m.cur=null;m.sale={pid:pid,ts:Date.now()};save();render();toast('Sold!');
 }
 function unsold(pid){const l=L();const p=l.players.find(x=>x.id===pid);p.status='unsold';p.seq=Date.now();CURP=null;{const m=LEAGUES.find(x=>x.id===LID);m.cur=null;}save();render()}
 function undoSale(pid){const l=L();Object.assign(l.players.find(x=>x.id===pid),{status:'pending',team:null,price:0});save();render()}
