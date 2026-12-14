@@ -244,7 +244,7 @@ def public_league(token):
         if p['id'] != d.get('cur'):
             # public viewers see names only; details and photos are sent only for the player on the block
             p['data'] = {p.get('nameKey') or 'Name': p.get('name') or ''}
-            p['photo'] = ''
+            p['photo'] = ''  # prices of sold players stay visible (for squads and results)
     return jsonify(league=league, players=players)
 
 

@@ -122,7 +122,7 @@ function showSold(){
  document.getElementById('soldlist')?.remove();
  const m=document.createElement('div');m.className='sq';m.id='soldlist';
  m.innerHTML=`<div class=sqbox><h2>Auction results</h2><div class=mut>${sold.length} sold · ${unsold.length} unsold so far</div>
-  <h3 class=sec>Sold</h3><ul class=res>${sold.map(p=>`<li><span>${esc(pname(p))}</span><b>${esc(tn(p.team))}</b></li>`).join('')||'<li class=mut>No players sold yet</li>'}</ul>
+  <h3 class=sec>Sold</h3><ul class=res>${sold.map(p=>`<li><span>${esc(pname(p))}</span><b>${esc(tn(p.team))} · ${money(p.price)}</b></li>`).join('')||'<li class=mut>No players sold yet</li>'}</ul>
   <h3 class=sec>Unsold</h3><ul class=res>${unsold.map(p=>`<li><span>${esc(pname(p))}</span><span class=mut>unsold</span></li>`).join('')||'<li class=mut>None so far</li>'}</ul>
   <button onclick="document.getElementById('soldlist').remove()" style="margin-top:2vh">Close</button></div>`;
  m.onclick=e=>{if(e.target===m)m.remove()};
@@ -130,11 +130,12 @@ function showSold(){
 }
 function showSquad(tid){
  const l=state; const t=l&&l.teams.find(x=>x.id===tid); if(!t) return;
- const names=l.players.filter(p=>p.status==='sold'&&p.team===tid).sort((a,b)=>a.seq-b.seq).map(pname);
+ const names=l.players.filter(p=>p.status==='sold'&&p.team===tid).sort((a,b)=>a.seq-b.seq);
+ const spent=names.reduce((a,p)=>a+(p.price||0),0);
  document.getElementById('squad')?.remove();
  const m=document.createElement('div');m.className='sq';m.id='squad';
- m.innerHTML=`<div class=sqbox><div class=hd>${t.logo?`<img src="${t.logo}" alt="">`:''}<div><h2>${esc(t.name)}</h2><div class=mut>${names.length} players</div></div></div>
-  <ol>${names.map(n=>`<li>${esc(n)}</li>`).join('')||'<li>No players yet</li>'}</ol>
+ m.innerHTML=`<div class=sqbox><div class=hd>${t.logo?`<img src="${t.logo}" alt="">`:''}<div><h2>${esc(t.name)}</h2><div class=mut>${names.length} players · spent ${money(spent)}</div></div></div>
+  <ol>${names.map(p=>`<li>${esc(pname(p))} <span style="float:right;color:#fde68a">${money(p.price)}</span></li>`).join('')||'<li>No players yet</li>'}</ol>
   <button onclick="document.getElementById('squad').remove()">Close</button></div>`;
  m.onclick=e=>{if(e.target===m)m.remove()};
  document.body.appendChild(m);
