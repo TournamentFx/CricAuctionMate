@@ -213,6 +213,12 @@ def league_by_token(token):
     return find_league('regToken', token)
 
 
+@app.get('/healthz')
+def healthz():
+    """Tiny page for uptime monitors (e.g. UptimeRobot) to ping and keep the free service awake."""
+    return 'ok', 200, {'Content-Type': 'text/plain'}
+
+
 @app.get('/live/<lid>')
 def live_page(lid):
     return send_from_directory(app.static_folder, 'live.html')

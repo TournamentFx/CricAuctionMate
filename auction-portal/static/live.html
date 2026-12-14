@@ -33,7 +33,7 @@ main{display:grid;grid-template-columns:1.1fr 1fr;gap:2.2vw;min-height:0}
 .base b{color:#fde68a;font-size:4.4vh;display:block}
 .idle{font-size:5vh;font-weight:700;opacity:.9;animation:enter .6s}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:1.4vh;align-content:start;min-height:0;overflow:hidden}
-.team{background:#ffffff12;border:1px solid #ffffff24;border-radius:2vh;padding:1.6vh 1.2vw;display:flex;align-items:center;gap:1vw;animation:enter .5s both}
+.team{background:#ffffff12;border:1px solid #ffffff24;border-radius:2vh;padding:1.6vh 1.2vw;display:flex;align-items:center;gap:1vw}
 .team.top{border-color:#fde68a;box-shadow:0 0 3vh #fb923c66;background:#ffffff1c}
 .team img{width:6.5vh;height:6.5vh;object-fit:contain;border-radius:1vh;background:#fff2;flex-shrink:0}
 .team .n{font-weight:800;font-size:2.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -100,15 +100,17 @@ function renderStage(l,cur,pool){
   $('stage').innerHTML=`<div class=idle>Auction complete 🏏</div>`;
  }
 }
+let lastTeamsHtml='';
 function renderTeams(l){
  const rows=l.teams.map(t=>({t,...stats(l,t.id)}));
  const max=Math.max(1,...rows.map(r=>r.left));
- $('teams').innerHTML=rows.map(r=>`<div class="team ${r.t.id===lastTeam?'top':''}">
+ const html=rows.map(r=>`<div class="team ${r.t.id===lastTeam?'top':''}">
   ${r.t.logo?`<img src="${r.t.logo}" alt="">`:'<div style="width:6.5vh;flex-shrink:0"></div>'}
   <div style="flex:1;min-width:0"><div class=n>${esc(r.t.name)}</div>
   <div class=p>${money(r.left)}</div>
   <div class=bar><i style="width:${Math.min(100,(r.left/max)*100).toFixed(1)}%"></i></div>
   <div class=mx>Squad ${r.count}/${maxS(l)} · Max bid ${money(r.max)}</div></div></div>`).join('')||'<p>No teams yet</p>';
+ if(html!==lastTeamsHtml){lastTeamsHtml=html;$('teams').innerHTML=html}
 }
 function render(){
  const l=state; if(!l) return;
