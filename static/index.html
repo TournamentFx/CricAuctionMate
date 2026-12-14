@@ -159,6 +159,8 @@ input,select,textarea,button{font-size:16px}
 body.landing .brand-logo{animation:bob 3.2s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hero-auth{align-self:center}
+.hero .auth-card{margin:0;max-width:none;box-shadow:0 20px 50px #0005}
 </style></head>
 <body>
 <header class=brand><img src="/logo.svg" alt="" class=brand-logo><span class=brand-name>Cric<b>Auction</b><span style="color:#fff7ed">Mate</span></span><span class=brand-who id=who></span></header>
@@ -238,17 +240,7 @@ function landing(){
    <p>Create teams with logos, collect players through your own registration form, run a live auction with budgets and max bids, and share results with everyone.</p>
    <div class=cta><button onclick="openAuth('register')">Get started free</button><button class=alt onclick="openAuth('login')">I have an account</button></div>
   </div>
-  <div class="mock float">
-   <div class=mut style="color:#fed7aa">Now on the block <span class=live-dot></span></div>
-   <div style="font-size:26px;font-weight:800;margin:4px 0">Asha Patil</div>
-   <div style="opacity:.85">Batter · Age 24 · Base 10</div>
-   <div class=mock-teams>
-    <div><b>Tigers</b><span>Purse 850 · Max bid 420</span></div>
-    <div><b>Lions</b><span>Purse 610 · Max bid 300</span></div>
-    <div><b>Panthers</b><span>Purse 940 · Max bid 510</span></div>
-   </div>
-   <div class=mut style="margin-top:8px;color:#fed7aa">Sample screen</div>
-  </div>
+  <div id=authslot class=hero-auth>${authCard()}</div>
  </section>
  <section class=feat>
   <div class=card><h3>Live projector screen</h3><p class=mut>Spotlight, sold celebrations and team purses on a big screen, with a full-screen mode.</p></div>
@@ -267,7 +259,6 @@ function landing(){
    <div class=card><b>4</b><h3>Run the auction</h3><p class=mut>Spin, bid, sell and share the live view.</p></div>
   </div>
  </section>
- <section><h2 style="text-align:center">Sign in or create your account</h2><div id=authslot>${authCard()}</div></section>
  <p class=mut style="text-align:center;margin:24px 0">Viewing a shared auction? Open the link you were sent.</p>
  <footer class=mut style="text-align:center;padding-bottom:20px">© ${new Date().getFullYear()} CricAuctionMate</footer>
 </div>`;
