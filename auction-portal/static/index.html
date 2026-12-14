@@ -134,12 +134,12 @@ async function authSubmit(f,mode){
 async function logout(){await api('POST','/api/logout');location.reload()}
 const LOGIN=`<div class="auth-wrap">
 <div class=card><h3>Sign in</h3><p class=mut>Welcome back. Enter your email and password.</p>
- <form class="stack" onsubmit="event.preventDefault();authSubmit(this,'login')">
+ <form class="stack auth" onsubmit="event.preventDefault();authSubmit(this,'login')">
   <label>Email<input name=email type=email autocomplete=email required></label>
   <label>Password<input name=password type=password autocomplete=current-password required></label>
   <button>Sign in</button></form></div>
 <div class=card><h3>Create an account</h3><p class=mut>New organiser? Sign up with your name, email and a password of at least 8 characters.</p>
- <form class="stack" onsubmit="event.preventDefault();authSubmit(this,'signup')">
+ <form class="stack auth" onsubmit="event.preventDefault();authSubmit(this,'signup')">
   <label>Full name<input name=nm autocomplete=name required></label>
   <label>Email<input name=email type=email autocomplete=email required></label>
   <label>Password<input name=password type=password autocomplete=new-password minlength=8 required></label>
