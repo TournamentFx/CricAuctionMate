@@ -240,6 +240,11 @@ def public_league(token):
     rows = run('SELECT data FROM docs WHERE substr(path,1,CAST(? AS INTEGER))=?', (len(prefix), prefix), fetch=True)
     players = [{k: p.get(k) for k in ['id', 'data', 'photo', 'status', 'team', 'price', 'seq', 'name', 'nameKey']}
                for p in (json.loads(r['data']) for r in rows)]
+    for p in players:
+        if p['id'] != d.get('cur'):
+            # public viewers see names only; details and photos are sent only for the player on the block
+            p['data'] = {p.get('nameKey') or 'Name': p.get('name') or ''}
+            p['photo'] = ''
     return jsonify(league=league, players=players)
 
 
