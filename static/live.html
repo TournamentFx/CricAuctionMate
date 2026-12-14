@@ -34,6 +34,19 @@ main{display:grid;grid-template-columns:1.1fr 1fr;gap:2.2vw;min-height:0}
 .idle{font-size:5vh;font-weight:700;opacity:.9;animation:enter .6s}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:1.4vh;align-content:start;min-height:0;overflow:hidden}
 .team{background:#ffffff12;border:1px solid #ffffff24;border-radius:2vh;padding:1.6vh 1.2vw;display:flex;align-items:center;gap:1vw}
+.team{cursor:pointer}.team:hover{background:#ffffff1f}
+.sq{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:8;padding:16px}
+.sqbox{background:#1f1009;border:1px solid #ffffff2e;border-radius:2.5vh;padding:3vh 3vw;max-width:520px;width:100%;max-height:85vh;overflow:auto;color:#fff7ed}
+.sqbox .hd{display:flex;align-items:center;gap:1.2vw}
+.sqbox img{width:7vh;height:7vh;object-fit:contain}
+.sqbox h2{margin:0;font-size:3.4vh}
+.sqbox ol{font-size:2.6vh;line-height:1.7;padding-left:1.2em}
+.sbtn{background:#ffffff1f;color:#fff;border:1px solid #fff4;border-radius:1.2vh;padding:1vh 1.6vh;font-size:2vh;cursor:pointer;margin-left:1vw}
+.sbtn:hover{background:#ffffff33}
+.sqbox h3.sec{margin:2vh 0 .6vh;font-size:2.6vh;color:#fde68a}
+.res{list-style:none;padding:0;margin:0}
+.res li{display:flex;justify-content:space-between;gap:1.5vw;padding:.9vh 0;border-bottom:1px solid #ffffff1a;font-size:2.4vh}
+.res li b{color:#fde68a}
 .team.top{border-color:#fde68a;box-shadow:0 0 3vh #fb923c66;background:#ffffff1c}
 .team img{width:6.5vh;height:6.5vh;object-fit:contain;border-radius:1vh;background:#fff2;flex-shrink:0}
 .team .n{font-weight:800;font-size:2.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -81,7 +94,7 @@ function showMsg(t){$('root').innerHTML=`<div class=msg>${esc(t)}</div>`;built=f
 function build(l){
  $('root').innerHTML=`<div class=wrap>
   <header>${l.logo?`<img class=lg src="${l.logo}" alt="">`:''}<h1>${esc(l.name)}</h1>
-  <div class=live><span class=dot></span>LIVE AUCTION</div><div class=brand>CricAuctionMate</div></header>
+  <div class=live><span class=dot></span>LIVE AUCTION</div><button class=sbtn onclick="showSold()">Results: sold &amp; unsold</button><div class=brand>CricAuctionMate</div></header>
   <main><section class=stage id=stage></section><section class=teams id=teams></section></main>
   <footer><span class=tick id=tick></span></footer></div>`;
  built=true; stageKey=null;
@@ -101,10 +114,35 @@ function renderStage(l,cur,pool){
  }
 }
 let lastTeamsHtml='';
+function showSold(){
+ const l=state; if(!l) return;
+ const sold=l.players.filter(p=>p.status==='sold').sort((a,b)=>a.seq-b.seq);
+ const unsold=l.players.filter(p=>p.status==='unsold');
+ const tn=id=>(l.teams.find(t=>t.id===id)||{}).name||'—';
+ document.getElementById('soldlist')?.remove();
+ const m=document.createElement('div');m.className='sq';m.id='soldlist';
+ m.innerHTML=`<div class=sqbox><h2>Auction results</h2><div class=mut>${sold.length} sold · ${unsold.length} unsold so far</div>
+  <h3 class=sec>Sold</h3><ul class=res>${sold.map(p=>`<li><span>${esc(pname(p))}</span><b>${esc(tn(p.team))}</b></li>`).join('')||'<li class=mut>No players sold yet</li>'}</ul>
+  <h3 class=sec>Unsold</h3><ul class=res>${unsold.map(p=>`<li><span>${esc(pname(p))}</span><span class=mut>unsold</span></li>`).join('')||'<li class=mut>None so far</li>'}</ul>
+  <button onclick="document.getElementById('soldlist').remove()" style="margin-top:2vh">Close</button></div>`;
+ m.onclick=e=>{if(e.target===m)m.remove()};
+ document.body.appendChild(m);
+}
+function showSquad(tid){
+ const l=state; const t=l&&l.teams.find(x=>x.id===tid); if(!t) return;
+ const names=l.players.filter(p=>p.status==='sold'&&p.team===tid).sort((a,b)=>a.seq-b.seq).map(pname);
+ document.getElementById('squad')?.remove();
+ const m=document.createElement('div');m.className='sq';m.id='squad';
+ m.innerHTML=`<div class=sqbox><div class=hd>${t.logo?`<img src="${t.logo}" alt="">`:''}<div><h2>${esc(t.name)}</h2><div class=mut>${names.length} players</div></div></div>
+  <ol>${names.map(n=>`<li>${esc(n)}</li>`).join('')||'<li>No players yet</li>'}</ol>
+  <button onclick="document.getElementById('squad').remove()">Close</button></div>`;
+ m.onclick=e=>{if(e.target===m)m.remove()};
+ document.body.appendChild(m);
+}
 function renderTeams(l){
  const rows=l.teams.map(t=>({t,...stats(l,t.id)}));
  const max=Math.max(1,...rows.map(r=>r.left));
- const html=rows.map(r=>`<div class="team ${r.t.id===lastTeam?'top':''}">
+ const html=rows.map(r=>`<div class="team ${r.t.id===lastTeam?'top':''}" onclick="showSquad('${r.t.id}')">
   ${r.t.logo?`<img src="${r.t.logo}" alt="">`:'<div style="width:6.5vh;flex-shrink:0"></div>'}
   <div style="flex:1;min-width:0"><div class=n>${esc(r.t.name)}</div>
   <div class=p>${money(r.left)}</div>
