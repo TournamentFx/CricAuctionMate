@@ -268,16 +268,16 @@ function delPlayer(id){const l=L();del(l.players,id);if(CURP===id)CURP=null;dele
 function auctionTab(l){
  if(!l.teams.length)return '<p class=mut>Add teams in the Teams tab first.</p>';
  const pool=l.players.filter(p=>p.status!=='sold');
- const p=pool.find(x=>x.id===CURP)||pool[0];
- if(!p)return '<p class=mut>No players left in the pool.</p>';
- CURP=p.id;
+ if(!pool.length)return '<p class=mut>No players left in the pool.</p>';
+ const p=pool.find(x=>x.id===CURP);
+ if(!p)return `<div class=card style="text-align:center"><h2>Next player</h2><p class=mut>${pool.length} players are in the pool. Spin the wheel to pick who goes on the block.</p><button onclick="openWheel()">🎡 Spin the wheel</button></div>`;
  {const m=LEAGUES.find(x=>x.id===LID);if(m&&m.cur!==p.id){m.cur=p.id;save()}}
  const rows=l.teams.map(t=>({t,...stats(l,t.id)}));
  const log=l.players.filter(x=>x.status==='sold').sort((a,b)=>b.seq-a.seq).slice(0,8).map(x=>`<div class=row><span>${esc(pname(x))} → ${esc((l.teams.find(t=>t.id===x.team)||{}).name)} <b>${x.price}</b></span><button class="ghost noprint" onclick="undoSale('${x.id}')">Undo</button></div>`).join('')||'<p class=mut>No sales yet.</p>';
  return `<p><a href="/live/${l.id}" target=_blank>▶ Open projector view</a> <span class=mut>(open it in a new window and press full screen or F)</span></p><div class=auction><div>
   <div class=card><div class=row>${p.photo?`<img src="${p.photo}" class=zoomable title="Click to zoom" onclick="zoomPhoto('${p.id}')">`:'<div class=photo-empty>No photo</div>'}<div><span class=mut>Now auctioning · ${pool.length} in pool · base ${l.min}</span><h2 style="margin:4px 0">${esc(pname(p)||'Player')}</h2><button class="ghost keep" onclick="viewPlayer('${p.id}')">Full details</button></div></div>
   <dl style="margin-top:12px">${det(p).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)||'—'}</dd>`).join('')}</dl></div>
-  <div class=card><div class=mut>Queue</div>${pool.map(q=>`<div class="qrow ${q.id===p.id?'on':''}" onclick="pick('${q.id}')">${esc(pname(q)||'')} ${q.status==='unsold'?'<span class=mut>(unsold)</span>':''}</div>`).join('')}</div>
+  <div class=card><div class=row><div class=mut>Pool</div><button class=ghost onclick="openWheel()">🎡 Spin for next</button></div>${pool.map(q=>`<div class="qrow ${q.id===p.id?'on':''}" onclick="pick('${q.id}')">${esc(pname(q)||'')} ${q.status==='unsold'?'<span class=mut>(unsold)</span>':''}</div>`).join('')}</div>
  </div><div>
   <div class=card><table><tr><th></th><th>Team</th><th>Purse</th><th>Squad</th><th>Max bid</th></tr>
   ${rows.map(r=>`<tr><td>${r.t.logo?`<img src="${r.t.logo}" class="logo sm">`:''}</td><td>${esc(r.t.name)}</td><td>${r.left}</td><td>${r.count}/${maxS(l)}</td><td><b>${r.max}</b></td></tr>`).join('')}</table></div>
@@ -287,6 +287,67 @@ function auctionTab(l){
   <div class=row><button>Sold</button><button type=button class=ghost onclick="unsold('${p.id}')">Unsold / pass</button></div></form></div>
   <div class=card><div class=mut>Sold log</div>${log}</div>
  </div></div>`;
+}
+let WHEEL={busy:false,rot:0,pool:[],winner:null};
+function openWheel(){
+ const l=L(); const pool=l.players.filter(p=>p.status!=='sold');
+ if(!pool.length) return toast('No players left in the pool');
+ closeWheel();
+ const m=document.createElement('div');m.className='modal';m.id='wheelModal';
+ m.innerHTML=`<div class=box style="text-align:center;max-width:520px">
+  <h2 style="margin:0 0 4px">🎡 Spin to pick the next player</h2>
+  <p class=mut>${pool.length} players in the pool</p>
+  <div style="position:relative;width:min(340px,80vw);height:min(340px,80vw);margin:0 auto">
+   <canvas id=wheel width=680 height=680 style="width:100%;height:100%"></canvas>
+   <div style="position:absolute;left:50%;top:-10px;transform:translateX(-50%);font-size:34px;line-height:1;color:#ea580c">▼</div>
+  </div>
+  <p id=wres class=mut style="min-height:48px;margin:10px 0"></p>
+  <div class=row style="justify-content:center"><button id=wspin onclick="spinWheel()">Spin</button><button class=ghost onclick="closeWheel()">Close</button></div>
+ </div>`;
+ m.onclick=e=>{if(e.target===m&&!WHEEL.busy)closeWheel()};
+ document.body.appendChild(m);
+ WHEEL={busy:false,rot:0,pool,winner:null}; drawWheel(0);
+}
+function closeWheel(){WHEEL.busy=false;document.getElementById('wheelModal')?.remove()}
+const WCOLS=['#ea580c','#fb923c','#c2410c','#fdba74','#9a3412','#f97316','#fed7aa','#7c2d12'];
+function drawWheel(rot){
+ const c=document.getElementById('wheel'); if(!c) return; const x=c.getContext('2d');
+ const pool=WHEEL.pool, n=pool.length, cx=340, cy=340, R=330, sl=2*Math.PI/n;
+ x.clearRect(0,0,680,680);
+ pool.forEach((p,i)=>{
+  const a0=rot+i*sl, a1=a0+sl;
+  x.beginPath(); x.moveTo(cx,cy); x.arc(cx,cy,R,a0,a1); x.closePath();
+  x.fillStyle=WCOLS[i%WCOLS.length]; x.fill(); x.strokeStyle='#fff'; x.lineWidth=2; x.stroke();
+  if(n<=40){x.save();x.translate(cx,cy);x.rotate(a0+sl/2);x.textAlign='right';x.fillStyle='#fff';
+   x.font=`bold ${Math.max(14,Math.min(28,300/n))}px system-ui`;x.fillText(pname(p).slice(0,18),R-20,8);x.restore()}
+ });
+ x.beginPath(); x.arc(cx,cy,36,0,2*Math.PI); x.fillStyle='#fff'; x.fill();
+}
+function spinWheel(){
+ if(WHEEL.busy) return;
+ const pool=WHEEL.pool, n=pool.length, sl=2*Math.PI/n, M=2*Math.PI;
+ const w=Math.floor(Math.random()*n);               // the wheel decides at random
+ const target=(3*Math.PI/2)-(w+.5)*sl;             // pointer sits at the top
+ const start=WHEEL.rot;
+ const base=start+((((target-start)%M)+M)%M);
+ const end=base+M*(6+Math.random()*3);
+ const dur=4200,t0=performance.now(), ease=t=>1-Math.pow(1-t,4);
+ WHEEL.busy=true; WHEEL.winner=null;
+ $('wspin').disabled=true; $('wres').textContent='Spinning…';
+ (function frame(now){
+  const t=Math.min(1,(now-t0)/dur);
+  WHEEL.rot=start+(end-start)*ease(t); drawWheel(WHEEL.rot);
+  if(t<1){requestAnimationFrame(frame);return}
+  WHEEL.busy=false; const p=pool[w]; WHEEL.winner=p.id;
+  $('wres').innerHTML=`<b style="font-size:20px">${esc(pname(p))}</b> is on the block!<div class=row style="justify-content:center;margin-top:8px"><button onclick="useWinner()">Put on the block</button></div>`;
+  $('wspin').textContent='Spin again'; $('wspin').disabled=false;
+ })(t0);
+}
+function useWinner(){
+ if(!WHEEL.winner) return;
+ CURP=WHEEL.winner;
+ const m=LEAGUES.find(x=>x.id===LID); m.cur=WHEEL.winner; save();
+ closeWheel(); render(); toast('Player is on the block');
 }
 function pick(id){CURP=id;const m=LEAGUES.find(x=>x.id===LID);m.cur=id;save();render()}
 function sell(f,pid){
