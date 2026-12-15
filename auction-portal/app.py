@@ -158,6 +158,8 @@ def get_col():
         if path == 'leagues' and d.get('owner') != uid:
             d.pop('regToken', None)  # only the owner may see the secret links
             d.pop('viewToken', None)
+            d.pop('inv', None)
+            d.pop('managers', None)
         out.append({'id': rest, 'data': d})
     return jsonify(docs=out)
 
@@ -173,12 +175,24 @@ def put_doc():
     if not segs or not isinstance(data, dict):
         return err('Bad document path or body')
     check_owner(segs)
+    if segs[0] == 'leagues' and len(segs) == 4 and segs[2] == 'players':
+        problem = validate_sale(segs[1], segs[3], data)
+        if problem:
+            return err(problem, 400)
+        run('DELETE FROM docs WHERE path=?', ('leagues/%s/bids/current' % segs[1],))  # a sale clears the live bid
     if segs[0] == 'leagues' and len(segs) == 2:
         prev = run('SELECT data FROM docs WHERE path=?', (path,), one=True, fetch=True)
         prev = json.loads(prev['data']) if prev else {}
         data['owner'] = prev.get('owner') or uid  # the server sets ownership, never the browser
         data['regToken'] = prev.get('regToken') or secrets.token_urlsafe(16)  # secret link for self-registration
         data['viewToken'] = prev.get('viewToken') or secrets.token_urlsafe(16)  # public live-view link
+        if prev.get('cur') != data.get('cur') or 'curAt' not in prev:
+            data['curAt'] = int(time.time() * 1000) if data.get('cur') else None  # timer starts when a player goes up
+        else:
+            data['curAt'] = prev.get('curAt')
+        for keep in ('inv', 'managers', 'paused', 'pausedAt', 'ended'):  # managed by the server only
+            if keep in prev:
+                data[keep] = prev[keep]
     run('INSERT INTO docs(path,data,updated) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data, updated=excluded.updated',
         (path, json.dumps(data), time.time()))
     return jsonify(ok=True)
@@ -258,6 +272,8 @@ def public_league(token):
     lid, d = find_league('viewToken', token)
     if not d:
         return err('This auction link is not valid', 404)
+    finalize_timer(lid)
+    d = _league(lid) or d
     league = {k: d.get(k) for k in ['name', 'logo', 'budget', 'min', 'minSquad', 'maxSquad', 'size',
                                     'steps', 'teams', 'cur', 'sale', 'form']}
     prefix = 'leagues/%s/players/' % lid
@@ -269,6 +285,14 @@ def public_league(token):
             # public viewers see names only; details and photos are sent only for the player on the block
             p['data'] = {p.get('nameKey') or 'Name': p.get('name') or ''}
             p['photo'] = ''  # prices of sold players stay visible (for squads and results)
+    top = top_bid(lid, d) if d.get('managerBids') else None
+    league['top'] = ({'amount': top['amount'], 'teamId': top['team'],
+                      'team': next((t.get('name', '') for t in d.get('teams', []) if t.get('id') == top['team']), '')}
+                     if top else None)  # the team leading the bid, shown on the projector
+    league['paused'] = bool(d.get('paused'))
+    league['ended'] = bool(d.get('ended'))
+    league['timerLeft'] = timer_left(d)
+    league['timerSec'] = d.get('timerSec') or 30
     return jsonify(league=league, players=players)
 
 
@@ -497,6 +521,330 @@ def import_parse():
     headers = rows[0]
     body = rows[1:]
     return jsonify(headers=headers, rows=body[:1000], total=len(body))
+
+
+# ---------- auction rules (the same checks the organiser screen makes, enforced on the server) ----------
+def _league(lid):
+    r = run('SELECT data FROM docs WHERE path=?', ('leagues/' + lid,), one=True, fetch=True)
+    return json.loads(r['data']) if r else None
+
+
+def _players(lid):
+    pre = 'leagues/%s/players/' % lid
+    return [json.loads(r['data']) for r in run('SELECT data FROM docs WHERE substr(path,1,CAST(? AS INTEGER))=?', (len(pre), pre), fetch=True)]
+
+
+def step_at(lg, v):
+    s = lg.get('min', 0)
+    for t in sorted(lg.get('steps') or [], key=lambda t: t.get('from', 0)):
+        if v >= t.get('from', 0) and t.get('step', 0) > 0:
+            s = t['step']
+    return s
+
+
+def valid_bid(lg, price):
+    base = lg.get('min', 0)
+    if base <= 0 or price < base:
+        return False
+    c = base
+    while c < price:
+        c += max(1, step_at(lg, c))
+    return c == price
+
+
+def floor_bid(lg, m):
+    base = lg.get('min', 0)
+    if m < base:
+        return 0
+    c = base
+    while c + max(1, step_at(lg, c)) <= m:
+        c += max(1, step_at(lg, c))
+    return c
+
+
+def team_stats(lg, players, tid):
+    mine = [p for p in players if p.get('status') == 'sold' and p.get('team') == tid]
+    spent = sum(p.get('price', 0) for p in mine)
+    left = lg.get('budget', 0) - spent
+    maxs = lg.get('maxSquad') or lg.get('size') or 0
+    need = max(0, (lg.get('minSquad') or 0) - len(mine) - 1)
+    full = len(mine) >= maxs
+    return {'count': len(mine), 'spent': spent, 'left': left,
+            'max': 0 if full else floor_bid(lg, left - need * lg.get('min', 0))}
+
+
+def validate_sale(lid, pid, new):
+    """Return an error message if this sale breaks the rules, otherwise None."""
+    if new.get('status') != 'sold':
+        return None
+    old = run('SELECT data FROM docs WHERE path=?', ('leagues/%s/players/%s' % (lid, pid),), one=True, fetch=True)
+    old = json.loads(old['data']) if old else {}
+    if old.get('status') == 'sold' and old.get('team') == new.get('team') and old.get('price') == new.get('price'):
+        return None  # nothing about the sale changed
+    lg = _league(lid) or {}
+    if lg.get('ended'):
+        return 'The auction has ended'
+    if lg.get('paused'):
+        return 'The auction is paused. Resume it to sell players.'
+    team = next((t for t in lg.get('teams', []) if t.get('id') == new.get('team')), None)
+    if not team:
+        return 'Choose a valid team'
+    price = new.get('price')
+    if not isinstance(price, (int, float)) or price != int(price):
+        return 'Price must be a whole number'
+    price = int(price)
+    if price < lg.get('min', 0):
+        return 'Minimum bid is %s' % lg.get('min', 0)
+    if not valid_bid(lg, price):
+        return 'Price does not follow the bid steps'
+    others = [p for p in _players(lid) if p.get('id') != pid]
+    s = team_stats(lg, others, team['id'])
+    if s['max'] <= 0:
+        return '%s has a full squad' % team.get('name', '')
+    if price > s['max']:
+        return '%s can spend at most %s on this player' % (team.get('name', ''), s['max'])
+    return None
+
+
+def find_invite(token):
+    """Find the league and team behind a manager invite token."""
+    for r in run("SELECT path,data FROM docs WHERE substr(path,1,8)='leagues/'", fetch=True):
+        lid = r['path'][8:]
+        if '/' in lid:
+            continue
+        d = json.loads(r['data'])
+        for tid, t in (d.get('inv') or {}).items():
+            if hmac.compare_digest(t, token):
+                return lid, d, tid
+    return None, None, None
+
+
+def save_league_doc(lid, d):
+    run('UPDATE docs SET data=?, updated=? WHERE path=?', (json.dumps(d), time.time(), 'leagues/' + lid))
+
+
+def manager_access(lid, d, tid):
+    """Claim the team for this signed-in user, or refuse if someone else manages it."""
+    uid = str(session.get('uid'))
+    managers = d.setdefault('managers', {})
+    if managers.get(uid) and managers[uid] != tid:
+        abort(403, description='You are already the manager of another team in this league')
+    if uid not in managers:
+        if tid in managers.values():
+            abort(403, description='This team already has a manager')
+        managers[uid] = tid
+        save_league_doc(lid, d)
+    return True
+
+
+def top_bid(lid, lg):
+    row = run("SELECT data FROM docs WHERE path=?", ('leagues/%s/bids/current' % lid,), one=True, fetch=True)
+    b = json.loads(row['data']) if row else None
+    return b if b and b.get('pid') == lg.get('cur') else None
+
+
+@app.post('/api/league/<lid>/invite')
+def make_invite(lid):
+    """Organiser creates (or reuses) a manager invite link for one team."""
+    if not session.get('uid'):
+        return err('Sign in', 401)
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', lid):
+        return err('Bad league id', 404)
+    lg = _league(lid)
+    if not lg:
+        return err('League not found', 404)
+    if lg.get('owner') != session.get('uid'):
+        return err('Only the organiser can invite managers', 403)
+    tid = (request.get_json(force=True) or {}).get('team', '')
+    if not any(t.get('id') == tid for t in lg.get('teams', [])):
+        return err('Choose a valid team')
+    lg.setdefault('inv', {})
+    lg['inv'].setdefault(tid, secrets.token_urlsafe(16))
+    save_league_doc(lid, lg)
+    return jsonify(url='/t/' + lg['inv'][tid])
+
+
+@app.delete('/api/league/<lid>/bid')
+def reject_bid(lid):
+    """Organiser rejects the live bid on the player currently on the block."""
+    lg = _league(lid)
+    if not lg or lg.get('owner') != session.get('uid'):
+        return err('Only the organiser can do that', 403)
+    run('DELETE FROM docs WHERE path=?', ('leagues/%s/bids/current' % lid,))
+    return jsonify(ok=True)
+
+
+@app.get('/api/t/<token>')
+def manager_state(token):
+    lid, d, tid = find_invite(token)
+    if not d:
+        return err('This invite link is not valid', 404)
+    if not session.get('uid'):
+        return err('Sign in to view and bid', 401)
+    if not d.get('managerBids'):
+        return err('Bidding by team managers is turned off for this league', 403)
+    manager_access(lid, d, tid)
+    finalize_timer(lid)
+    d = _league(lid) or d
+    players = _players(lid)
+    team = next(t for t in d.get('teams', []) if t.get('id') == tid)
+    cur = next((p for p in players if p.get('id') == d.get('cur') and p.get('status') != 'sold'), None)
+    top = top_bid(lid, d)
+    st = team_stats(d, players, tid)
+    tname = {t['id']: t.get('name', '') for t in d.get('teams', [])}
+    return jsonify(
+        league={'name': d.get('name'), 'logo': d.get('logo', ''), 'min': d.get('min'), 'steps': d.get('steps', []),
+                'paused': bool(d.get('paused')), 'ended': bool(d.get('ended')),
+                'minSquad': d.get('minSquad'), 'maxSquad': d.get('maxSquad') or d.get('size')},
+        team={'id': tid, 'name': team.get('name'), 'logo': team.get('logo', ''), 'count': st['count'], 'left': st['left'], 'max': st['max']},
+        cur=({'name': cur.get('name') or next(iter(cur.get('data', {}).values()), ''),
+              'data': cur.get('data', {}), 'nameKey': cur.get('nameKey'), 'photo': cur.get('photo', ''),
+              'base': d.get('min')} if cur else None),
+        top=({'amount': top['amount'], 'team': tname.get(top['team'], ''), 'mine': top['team'] == tid} if top else None),
+        history=([{'amount': h['amount'], 'team': tname.get(h['team'], ''), 'mine': h['team'] == tid}
+                  for h in reversed(top.get('history', []))] if top else []),
+        pool=len([p for p in players if p.get('status') != 'sold']),
+        timer=({'sec': d.get('timerSec') or 30, 'left': timer_left(d)} if timer_left(d) is not None else None))
+
+
+@app.post('/api/t/<token>/bid')
+def manager_bid(token):
+    lid, d, tid = find_invite(token)
+    if not d:
+        return err('This invite link is not valid', 404)
+    if not session.get('uid'):
+        return err('Sign in to bid', 401)
+    if not d.get('managerBids'):
+        return err('Bidding by team managers is turned off for this league', 403)
+    manager_access(lid, d, tid)
+    if d.get('ended'):
+        return err('The auction has ended')
+    if d.get('paused'):
+        return err('The auction is paused')
+    if timer_left(d) is not None and timer_left(d) <= 0:
+        finalize_timer(lid)
+        return err('Time is up for this player')
+    amount = (request.get_json(force=True) or {}).get('amount')
+    if not isinstance(amount, (int, float)) or amount != int(amount):
+        return err('Enter a whole number')
+    amount = int(amount)
+    players = _players(lid)
+    cur = next((p for p in players if p.get('id') == d.get('cur') and p.get('status') != 'sold'), None)
+    if not cur:
+        return err('No player is on the block right now')
+    top = top_bid(lid, d)
+    if top:
+        if amount < top['amount'] + max(1, step_at(d, top['amount'])):
+            return err('Minimum next bid is %s' % (top['amount'] + max(1, step_at(d, top['amount']))))
+    elif amount < d.get('min', 0):
+        return err('Minimum bid is %s' % d.get('min', 0))
+    if not valid_bid(d, amount):
+        return err('Bids must follow the step rules (%s)' % ', '.join('%s:%s' % (t['from'], t['step']) for t in d.get('steps', [])))
+    st = team_stats(d, [p for p in players if p.get('id') != cur.get('id')], tid)
+    if st['max'] <= 0:
+        return err('Your squad is full')
+    if amount > st['max']:
+        return err('You can spend at most %s on this player' % st['max'])
+    prev = top_bid(lid, d)
+    history = (prev.get('history', []) if prev else [])
+    history = (history + [{'team': tid, 'amount': amount, 'ts': int(time.time())}])[-30:]
+    bid = {'pid': cur['id'], 'team': tid, 'amount': amount, 'ts': int(time.time()), 'history': history}
+    run('INSERT INTO docs(path,data,updated) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET data=excluded.data, updated=excluded.updated',
+        ('leagues/%s/bids/current' % lid, json.dumps(bid), time.time()))
+    return jsonify(ok=True)
+
+
+@app.get('/t/<token>')
+def manager_page(token):
+    return send_from_directory(app.static_folder, 'manager.html')
+
+
+def timer_left(lg):
+    """Milliseconds left on the bid timer, or None when there is no timer."""
+    if not lg.get('timerOn') or not lg.get('cur') or not lg.get('curAt') or lg.get('paused') or lg.get('ended'):
+        return None
+    return int(lg['curAt'] + (lg.get('timerSec') or 30) * 1000 - time.time() * 1000)
+
+
+def finalize_timer(lid):
+    """When the timer ends with a live bid from a team manager, sell to that bid. Otherwise nothing happens."""
+    lg = _league(lid)
+    if not lg or lg.get('paused') or lg.get('ended') or timer_left(lg) is None or timer_left(lg) > 0:
+        return False
+    top = top_bid(lid, lg)
+    if not top:
+        return False  # no bids: the organiser decides (sell or pass)
+    cur = next((p for p in _players(lid) if p.get('id') == lg['cur'] and p.get('status') != 'sold'), None)
+    if not cur:
+        return False
+    sale = {'status': 'sold', 'team': top['team'], 'price': top['amount']}
+    if validate_sale(lid, cur['id'], sale):
+        return False  # a rule would be broken: leave it to the organiser
+    cur.update(sale)
+    run('UPDATE docs SET data=?, updated=? WHERE path=?',
+        (json.dumps(cur), time.time(), 'leagues/%s/players/%s' % (lid, cur['id'])))
+    run('DELETE FROM docs WHERE path=?', ('leagues/%s/bids/current' % lid,))
+    lg['cur'] = None
+    lg['curAt'] = None
+    lg['sale'] = {'pid': cur['id'], 'ts': int(time.time() * 1000)}
+    save_league_doc(lid, lg)
+    return True
+
+
+@app.post('/api/league/<lid>/finalize')
+def finalize(lid):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', lid):
+        return err('Bad league id', 404)
+    return jsonify(sold=finalize_timer(lid))
+
+
+def _owned_league(lid):
+    lg = _league(lid)
+    if not lg or lg.get('owner') != session.get('uid'):
+        return None, err('Only the organiser can do that', 403)
+    return lg, None
+
+
+@app.post('/api/league/<lid>/pause')
+def pause_auction(lid):
+    """Pause or resume. Pausing freezes the timer; resuming gives the remaining time back."""
+    if not session.get('uid'):
+        return err('Sign in', 401)
+    lg, bad = _owned_league(lid)
+    if bad:
+        return bad
+    if lg.get('ended'):
+        return err('The auction has already ended')
+    want = bool((request.get_json(force=True) or {}).get('paused'))
+    now = int(time.time() * 1000)
+    if want and not lg.get('paused'):
+        lg['paused'] = True
+        lg['pausedAt'] = now
+    elif not want and lg.get('paused'):
+        lg['paused'] = False
+        if lg.get('pausedAt') and lg.get('curAt'):
+            lg['curAt'] = lg['curAt'] + (now - lg['pausedAt'])  # the time spent paused does not count
+        lg['pausedAt'] = None
+    save_league_doc(lid, lg)
+    return jsonify(paused=lg['paused'])
+
+
+@app.post('/api/league/<lid>/end')
+def end_auction(lid):
+    """End the auction. This cannot be undone: no more sales or bids are accepted."""
+    if not session.get('uid'):
+        return err('Sign in', 401)
+    lg, bad = _owned_league(lid)
+    if bad:
+        return bad
+    lg['ended'] = True
+    lg['paused'] = False
+    lg['pausedAt'] = None
+    lg['cur'] = None
+    lg['curAt'] = None
+    save_league_doc(lid, lg)
+    run('DELETE FROM docs WHERE path=?', ('leagues/%s/bids/current' % lid,))
+    return jsonify(ended=True)
 
 
 @app.errorhandler(Exception)
