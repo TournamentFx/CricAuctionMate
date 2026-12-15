@@ -1,6 +1,22 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CricAuctionMate</title>
+<title>CricAuctionMate · Cricket Player Auction Software for Leagues</title>
+<meta name="description" content="Run cricket player auctions online. Create leagues, add teams with logos, collect players with custom registration forms, run a live projector auction with budgets and a spin wheel, and export PDF squad reports.">
+<meta name="keywords" content="cricket auction, cricket auction software, league player auction, cricket team auction tool, auction app, live cricket auction">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#9a3412">
+<link rel="canonical" href="/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CricAuctionMate">
+<meta property="og:title" content="CricAuctionMate · Cricket Player Auction Software">
+<meta property="og:description" content="Run your league auction online: teams, registration forms, live auction screen, spin wheel and PDF squads.">
+<meta property="og:image" content="/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CricAuctionMate · Cricket Player Auction Software">
+<meta name="twitter:description" content="Run your league auction online: teams, registration forms, live auction screen, spin wheel and PDF squads.">
+<meta name="twitter:image" content="/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"CricAuctionMate","applicationCategory":"SportsApplication","operatingSystem":"Any (web browser)","description":"Cricket player auction software for leagues: team management, custom player registration forms, live auction screen with budgets and bid steps, spin-wheel player selection, public results and PDF squad reports."}</script>
+<script>document.addEventListener('DOMContentLoaded',()=>{const c=document.querySelector('link[rel=canonical]');if(c)c.href=location.origin+'/'});</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="claude:search" content="CricAuctionMate: cricket player auction portal for leagues, teams with logos, custom registration forms with photos, live bidding with budgets and max bids, and PDF squad reports.">
 <style>
@@ -163,6 +179,7 @@ body.landing .brand-logo{animation:bob 3.2s ease-in-out infinite}
 .hero .auth-card{margin:0;max-width:none;box-shadow:0 20px 50px #0005}
 </style></head>
 <body>
+<noscript><h1>CricAuctionMate: cricket player auction software</h1><p>Create leagues, add teams with logos, collect players with custom forms, run a live auction with budgets and a spin wheel, and export PDF squad reports. Please enable JavaScript to use the app.</p></noscript>
 <header class=brand><img src="/logo.svg" alt="" class=brand-logo><span class=brand-name>Cric<b>Auction</b><span style="color:#fff7ed">Mate</span></span><span class=brand-who id=who></span></header>
 <div id="app"><p class=mut>Loading…</p></div>
 <div id="toast"></div>
@@ -238,7 +255,6 @@ function landing(){
    <span class=badge><span class=pulse></span> Cricket player auctions</span>
    <h1>Run your league auction like a pro.</h1>
    <p>Create teams with logos, collect players through your own registration form, run a live auction with budgets and max bids, and share results with everyone.</p>
-   <div class=cta><button onclick="openAuth('register')">Get started free</button><button class=alt onclick="openAuth('login')">I have an account</button></div>
   </div>
   <div id=authslot class=hero-auth>${authCard()}</div>
  </section>
@@ -418,7 +434,7 @@ function openWheel(){
   <p class=mut>${pool.length} players in the pool</p>
   <div style="position:relative;width:min(340px,80vw);height:min(340px,80vw);margin:0 auto">
    <canvas id=wheel width=680 height=680 style="width:100%;height:100%"></canvas>
-   <div style="position:absolute;left:50%;top:-10px;transform:translateX(-50%);font-size:34px;line-height:1;color:#ea580c">▼</div>
+   <div class=wptr style="position:absolute;left:50%;top:-12px;transform:translateX(-50%);transform-origin:50% 0;font-size:38px;line-height:1;color:#ea580c;transition:transform .08s;text-shadow:0 2px 6px #0005">▼</div>
   </div>
   <p id=wres class=mut style="min-height:48px;margin:10px 0"></p>
   <div class=row style="justify-content:center"><button id=wspin onclick="spinWheel()">Spin</button><button class=ghost onclick="closeWheel()">Close</button></div>
@@ -429,37 +445,68 @@ function openWheel(){
 }
 function closeWheel(){WHEEL.busy=false;document.getElementById('wheelModal')?.remove()}
 const WCOLS=['#ea580c','#fb923c','#c2410c','#fdba74','#9a3412','#f97316','#fed7aa','#7c2d12'];
-function drawWheel(rot){
+function drawWheel(rot,win=-1){
  const c=document.getElementById('wheel'); if(!c) return; const x=c.getContext('2d');
- const pool=WHEEL.pool, n=pool.length, cx=340, cy=340, R=330, sl=2*Math.PI/n;
+ const pool=WHEEL.pool,n=pool.length,cx=340,cy=340,R=296,sl=2*Math.PI/n;
  x.clearRect(0,0,680,680);
+ x.beginPath();x.arc(cx,cy,334,0,2*Math.PI);x.fillStyle='#1f1009';x.fill();
+ x.beginPath();x.arc(cx,cy,324,0,2*Math.PI);x.fillStyle='#7c2d12';x.fill();
+ for(let i=0;i<24;i++){const t=i*2*Math.PI/24;x.beginPath();x.arc(cx+Math.cos(t)*312,cy+Math.sin(t)*312,8,0,2*Math.PI);
+  x.fillStyle=i%2?'#fde68a':'#fff7ed';x.shadowColor='#fde68a';x.shadowBlur=i%2?16:4;x.fill();x.shadowBlur=0}
  pool.forEach((p,i)=>{
-  const a0=rot+i*sl, a1=a0+sl;
-  x.beginPath(); x.moveTo(cx,cy); x.arc(cx,cy,R,a0,a1); x.closePath();
-  x.fillStyle=WCOLS[i%WCOLS.length]; x.fill(); x.strokeStyle='#fff'; x.lineWidth=2; x.stroke();
-  if(n<=40){x.save();x.translate(cx,cy);x.rotate(a0+sl/2);x.textAlign='right';x.fillStyle='#fff';
-   x.font=`bold ${Math.max(14,Math.min(28,300/n))}px system-ui`;x.fillText(pname(p).slice(0,18),R-20,8);x.restore()}
+  const a0=rot+i*sl,a1=a0+sl,col=WCOLS[i%WCOLS.length];
+  const g=x.createRadialGradient(cx,cy,40,cx,cy,R);
+  g.addColorStop(0,'#ffffff40');g.addColorStop(1,col);
+  x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,a0,a1);x.closePath();
+  x.fillStyle=g;x.fill();x.strokeStyle='#fff7ed';x.lineWidth=3;x.stroke();
+  if(i===win){x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,R,a0,a1);x.closePath();x.strokeStyle='#fde68a';x.lineWidth=10;x.stroke()}
+  if(n<=60){x.save();x.translate(cx,cy);x.rotate(a0+sl/2);x.textAlign='right';x.textBaseline='middle';
+   x.fillStyle='#fff';x.shadowColor='#000a';x.shadowBlur=5;
+   x.font=`bold ${Math.round(Math.min(26,Math.max(11,300/n)))}px system-ui`;x.fillText(pname(p).slice(0,18),R-24,0);x.restore()}
  });
- x.beginPath(); x.arc(cx,cy,36,0,2*Math.PI); x.fillStyle='#fff'; x.fill();
+ x.beginPath();x.arc(cx,cy,46,0,2*Math.PI);x.fillStyle='#ea580c';x.fill();x.lineWidth=7;x.strokeStyle='#fff7ed';x.stroke();
+ x.beginPath();x.arc(cx,cy,14,0,2*Math.PI);x.fillStyle='#fff7ed';x.fill();
+}
+let AC=null;
+function wheelTick(){
+ try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();
+  o.type='square';o.frequency.value=1100;g.gain.setValueAtTime(.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0008,AC.currentTime+.04);
+  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.05)}catch(e){}
+ const p=document.querySelector('#wheelModal .wptr');
+ if(p){p.style.transform='translateX(-50%) rotate(-24deg)';setTimeout(()=>{p.style.transform='translateX(-50%)'},75)}
+}
+function burst(){
+ const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:9';
+ c.width=innerWidth;c.height=innerHeight;document.body.appendChild(c);const x=c.getContext('2d');
+ const cols=['#fb923c','#fde68a','#ea580c','#ffffff','#f97316'];
+ const ps=Array.from({length:140},()=>({x:innerWidth/2,y:innerHeight*.4,vx:(Math.random()-.5)*22,vy:-Math.random()*18-4,r:Math.random()*6+3,c:cols[Math.random()*5|0]}));
+ let f=0;(function step(){x.clearRect(0,0,c.width,c.height);
+  ps.forEach(p=>{p.vy+=.5;p.x+=p.vx;p.y+=p.vy;x.globalAlpha=Math.max(0,1-f/130);x.fillStyle=p.c;x.fillRect(p.x,p.y,p.r,p.r*.6)});
+  if(++f<140)requestAnimationFrame(step);else c.remove()})();
 }
 function spinWheel(){
  if(WHEEL.busy) return;
- const pool=WHEEL.pool, n=pool.length, sl=2*Math.PI/n, M=2*Math.PI;
- const w=Math.floor(Math.random()*n);               // the wheel decides at random
- const target=(3*Math.PI/2)-(w+.5)*sl;             // pointer sits at the top
+ const pool=WHEEL.pool,n=pool.length,sl=2*Math.PI/n,M=2*Math.PI;
+ const w=Math.floor(Math.random()*n);                 // the wheel decides at random
+ const target=(3*Math.PI/2)-(w+.5)*sl;               // winning segment centre sits under the pointer
  const start=WHEEL.rot;
  const base=start+((((target-start)%M)+M)%M);
  const end=base+M*(6+Math.random()*3);
- const dur=4200,t0=performance.now(), ease=t=>1-Math.pow(1-t,4);
- WHEEL.busy=true; WHEEL.winner=null;
- $('wspin').disabled=true; $('wres').textContent='Spinning…';
+ const dur=5200,t0=performance.now(),ease=t=>1-Math.pow(1-t,4);
+ const under=rot=>Math.floor(((((3*Math.PI/2-rot)%M)+M)%M)/sl)%n;
+ let last=-1;
+ WHEEL.busy=true;WHEEL.winner=null;
+ $('wspin').disabled=true;$('wres').textContent='Spinning…';
  (function frame(now){
   const t=Math.min(1,(now-t0)/dur);
-  WHEEL.rot=start+(end-start)*ease(t); drawWheel(WHEEL.rot);
+  WHEEL.rot=start+(end-start)*ease(t);
+  const k=under(WHEEL.rot); if(k!==last){last=k;wheelTick()}
+  drawWheel(WHEEL.rot);
   if(t<1){requestAnimationFrame(frame);return}
-  WHEEL.busy=false; const p=pool[w]; WHEEL.winner=p.id;
+  WHEEL.busy=false;const p=pool[w];WHEEL.winner=p.id;
+  drawWheel(WHEEL.rot,w);burst();
   $('wres').innerHTML=`<b style="font-size:20px">${esc(pname(p))}</b> is on the block!<div class=row style="justify-content:center;margin-top:8px"><button onclick="useWinner()">Put on the block</button></div>`;
-  $('wspin').textContent='Spin again'; $('wspin').disabled=false;
+  $('wspin').textContent='Spin again';$('wspin').disabled=false;
  })(t0);
 }
 function useWinner(){

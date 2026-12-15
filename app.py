@@ -213,6 +213,30 @@ def league_by_token(token):
     return find_league('regToken', token)
 
 
+@app.get('/robots.txt')
+def robots_txt():
+    base = request.host_url.rstrip('/')
+    body = ('User-agent: *\n'
+            'Allow: /\n'
+            'Disallow: /api/\n'
+            'Disallow: /v/\n'
+            'Disallow: /r/\n'
+            'Disallow: /live/\n'
+            '\n'
+            'Sitemap: %s/sitemap.xml\n') % base
+    return body, 200, {'Content-Type': 'text/plain'}
+
+
+@app.get('/sitemap.xml')
+def sitemap_xml():
+    base = request.host_url.rstrip('/')
+    body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            '  <url><loc>%s/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>\n'
+            '</urlset>\n') % base
+    return body, 200, {'Content-Type': 'application/xml'}
+
+
 @app.get('/healthz')
 def healthz():
     """Tiny page for uptime monitors (e.g. UptimeRobot) to ping and keep the free service awake."""
