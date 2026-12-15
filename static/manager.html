@@ -1,0 +1,137 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Team manager · CricAuctionMate</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,sans-serif;background:#f6f7fb;color:#1d2330;padding-bottom:40px}
+header{background:linear-gradient(100deg,#7c2d12,#ea580c);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header img{width:32px;height:32px;border-radius:9px}
+header b{font-size:18px}header span{margin-left:auto;font-size:13px;opacity:.9}
+main{max-width:520px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0001}
+.mut{color:#6b7280;font-size:14px}
+h2{margin:4px 0;font-size:22px}h3{margin:4px 0}
+.team{display:flex;align-items:center;gap:12px}
+.team img,.ph{width:56px;height:56px;object-fit:contain;border-radius:12px;background:#f3f4f6;flex-shrink:0}
+.ph{display:flex;align-items:center;justify-content:center;font-size:28px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.stat{background:#fff7ed;border-radius:12px;padding:10px}
+.stat b{display:block;font-size:22px;color:#9a3412}
+.stat span{font-size:12px;color:#7c2d12}
+.player img{width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:#f3f4f6;border-radius:99px;padding:4px 10px;font-size:13px}
+.lead{border:2px solid #f59e0b;background:#fffbeb}
+.big{font-size:30px;font-weight:800;color:#9a3412}
+.stepper{display:flex;align-items:center;justify-content:center;gap:16px;margin:14px 0}
+.stepper button{width:64px;height:64px;border-radius:50%;font-size:32px;line-height:1}
+.amt{font-size:40px;font-weight:800;color:#9a3412;min-width:150px;text-align:center}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16px;background:#ea580c;color:#fff;cursor:pointer}
+button.ghost{background:#fff;color:#9a3412;border:1px solid #fdba74}
+button:disabled{opacity:.4;cursor:not-allowed}
+.place{width:100%;font-size:20px;padding:16px}
+.note{text-align:center;font-size:13px;color:#6b7280;margin-top:6px}
+.hist{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow:auto}
+.hist li{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f3f4f6}
+.hist li.me{color:#9a3412;font-weight:700}
+.err{color:#b91c1c;margin-top:10px;font-size:14px;text-align:center}
+.atabs{display:flex;gap:6px;margin-bottom:12px}.atabs button{flex:1;background:#f3f4f6;color:#1d2330}.atabs button.on{background:#ea580c;color:#fff}
+.stack{display:flex;flex-direction:column;gap:10px}
+.stack label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#6b7280}
+.stack input{font-size:16px;padding:11px;border:1px solid #d1d5db;border-radius:10px}
+</style></head>
+<body>
+<header><img src="/logo.svg" alt=""><b>CricAuctionMate</b><span id=lname></span></header>
+<main id=app><p class=mut>Loading…</p></main>
+<script>
+const TOKEN=decodeURIComponent(location.pathname.split('/').pop());
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let TAB='login',S=null,busy=false,ERR='',AMT=null,AMTKEY='',END=null;
+function stepAt(lg,v){let s=lg.min;for(const t of (lg.steps||[]).slice().sort((a,b)=>a.from-b.from))if(v>=t.from&&t.step>0)s=t.step;return s}
+function nextMin(lg,top){return top?top.amount+Math.max(1,stepAt(lg,top.amount)):lg.min}
+function up(lg,v){return v+Math.max(1,stepAt(lg,v))}
+function down(lg,v,floor){const p=v-Math.max(1,stepAt(lg,v-1));return (p>=floor&&up(lg,p)===v)?p:null}
+
+function authForm(){
+ const login=TAB==='login';
+ return `<div class=card><div class=atabs><button class="${login?'on':''}" onclick="setTab('login')">Login</button><button class="${login?'':'on'}" onclick="setTab('register')">Register</button></div>
+ ${login?`<form class=stack onsubmit="event.preventDefault();auth(this,'login')"><label>Email<input name=email type=email required></label><label>Password<input name=password type=password required></label><button>Login</button></form>`
+ :`<form class=stack onsubmit="event.preventDefault();auth(this,'signup')"><label>Full name<input name=nm required></label><label>Email<input name=email type=email required></label><label>Password (8+ characters)<input name=password type=password minlength=8 required></label><button>Create account</button></form>`}
+ <p class=mut style="margin-top:12px">Sign in with the account you use for bidding. Each team has one manager.</p>${ERR?`<div class=err>${esc(ERR)}</div>`:''}</div>`;
+}
+function setTab(t){TAB=t;ERR='';render()}
+async function auth(f,mode){
+ const r=await fetch('/api/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:f.email.value,password:f.password.value,name:f.nm?f.nm.value:''})});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){ERR=j.error||'Could not sign in';render();return}
+ location.reload();
+}
+function card(){
+ const t=S.team,l=S.league,c=S.cur,top=S.top;
+ $('lname').textContent=l.name;
+ const nm=nextMin(l,top);
+ const key=(c?c.id:'-')+':'+(top?top.amount:'none');
+ if(key!==AMTKEY){AMTKEY=key;AMT=nm}          // a new player or a new bid resets the amount to the next minimum
+ if(AMT<nm)AMT=nm;
+ const live=c&&!l.paused&&!l.ended;
+ const canUp=live&&up(l,AMT)<=t.max, canDown=live&&down(l,AMT,nm)!==null, canBid=live&&AMT>=nm&&AMT<=t.max&&!busy;
+ return `
+ <div class=card><div class=team>${t.logo?`<img src="${t.logo}" alt="">`:'<div class=ph>🏏</div>'}<div><h2>${esc(t.name)}</h2><div class=mut>Team manager</div></div></div>
+  <div class=stats><div class=stat><b>${t.left}</b><span>Purse left</span></div><div class=stat><b>${t.max}</b><span>Max bid for this player</span></div>
+  <div class=stat><b>${t.count}/${l.maxSquad}</b><span>Squad (min ${l.minSquad||0})</span></div><div class=stat><b>${S.pool}</b><span>Players left</span></div></div></div>
+ ${l.ended?`<div class=card style="border-color:#dc2626"><b>The auction has ended.</b></div>`:l.paused?`<div class=card style="border-color:#f59e0b;background:#fffbeb"><b>⏸ Auction paused</b><p class=mut>Bids are on hold until the organiser resumes.</p></div>`:''}
+ ${c?`<div class="card player">${c.photo?`<img src="${c.photo}" alt="">`:''}<div class=mut>On the block</div><h2>${esc(c.name)}</h2>
+  <div class=chips>${Object.entries(c.data||{}).filter(([k])=>k!==c.nameKey).map(([k,v])=>v?`<span class=chip>${esc(k)}: ${esc(v)}</span>`:'').join('')}</div></div>`
+ :`<div class=card style="text-align:center"><h3>No player on the block</h3><p class=mut>The organiser will put the next player up. This page updates automatically.</p></div>`}
+ ${c?`<div class="card ${top&&top.mine?'lead':''}" style="text-align:center">
+  ${S.timer?`<div class=mut>Time left</div><div class=big id=tmr style="font-size:26px">--</div>`:''}
+  <div class=mut>Current highest bid</div><div class=big>${top?top.amount:'—'}</div>
+  <div class=mut>${top?(top.mine?'Your team is the highest bidder':esc(top.team)+' is the highest bidder'):'No bids yet. Base price '+l.min}</div>
+  <div class=stepper><button class=ghost ${canDown&&!busy?'':'disabled'} onclick="step(-1)">−</button><div class=amt>${AMT}</div><button class=ghost ${canUp&&!busy?'':'disabled'} onclick="step(1)">+</button></div>
+  <button class=place ${canBid?'':'disabled'} onclick="placeBid()">Bid ${AMT}</button>
+  <div class=note>Each press moves by the league's bid step (${stepAt(l,AMT)} at this amount).${AMT>t.max?' You cannot bid above your max.':''}</div>
+  ${ERR?`<div class=err>${esc(ERR)}</div>`:''}
+ </div>
+ <div class=card><h3>Bid history</h3>${(S.history||[]).length?`<ul class=hist>${S.history.map(h=>`<li class="${h.mine?'me':''}"><span>${esc(h.team)}${h.mine?' (you)':''}</span><b>${h.amount}</b></li>`).join('')}</ul>`:'<p class=mut>No bids yet for this player.</p>'}</div>`:''}`;
+}
+function step(dir){
+ const l=S.league,nm=nextMin(l,S.top);
+ if(dir>0){const n=up(l,AMT);if(n<=S.team.max)AMT=n}
+ else{const p=down(l,AMT,nm);if(p!==null)AMT=p}
+ ERR='';render();
+}
+async function placeBid(){
+ busy=true;ERR='';render();
+ const r=await fetch('/api/t/'+encodeURIComponent(TOKEN)+'/bid',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({amount:AMT})});
+ const j=await r.json().catch(()=>({}));busy=false;
+ ERR=r.ok?'':(j.error||'Bid not accepted');
+ await load();
+}
+function render(){
+ if(!S) return;
+ $('app').innerHTML=S.kind==='auth'?authForm():card();
+}
+async function load(){
+ try{
+  const r=await fetch('/api/t/'+encodeURIComponent(TOKEN),{credentials:'same-origin'});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){S={kind:'auth'};render();return}
+  if(!r.ok){$('app').innerHTML=`<div class=card><h3>Link not available</h3><p class=mut>${esc(j.error||'Please check the link.')}</p></div>`;S=null;return}
+  S={kind:'team',...j};
+  if(j.timer&&j.timer.left!=null) END=Date.now()+j.timer.left; else END=null;
+  render();
+ }catch(e){ $('app').innerHTML='<div class=card><p class=mut>Connection problem. Retrying…</p></div>' }
+}
+load();
+setInterval(()=>{ if(!busy&&S&&S.kind==='team') load(); },2000);
+setInterval(()=>{
+ const el=document.getElementById('tmr'); if(!el||!END) return;
+ const left=END-Date.now();
+ if(left>0){el.textContent=Math.ceil(left/1000)+'s';return}
+ el.textContent='Time up'; END=null; load();
+},250);
+</script>
+</body></html>

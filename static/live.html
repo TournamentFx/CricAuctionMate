@@ -42,12 +42,18 @@ main{display:grid;grid-template-columns:1.1fr 1fr;gap:2.2vw;min-height:0}
 .sqbox img{width:7vh;height:7vh;object-fit:contain}
 .sqbox h2{margin:0;font-size:3.4vh}
 .sqbox ol{font-size:2.6vh;line-height:1.7;padding-left:1.2em}
+.tmrb{font-size:2.6vh;font-weight:900;color:#fde68a;background:#ffffff1a;border-radius:1.2vh;padding:.6vh 1.4vh;margin-left:1vw;min-width:9vh;text-align:center}
 .sbtn{background:#ffffff1f;color:#fff;border:1px solid #fff4;border-radius:1.2vh;padding:1vh 1.6vh;font-size:2vh;cursor:pointer;margin-left:1vw}
 .sbtn:hover{background:#ffffff33}
 .sqbox h3.sec{margin:2vh 0 .6vh;font-size:2.6vh;color:#fde68a}
 .res{list-style:none;padding:0;margin:0}
 .res li{display:flex;justify-content:space-between;gap:1.5vw;padding:.9vh 0;border-bottom:1px solid #ffffff1a;font-size:2.4vh}
 .res li b{color:#fde68a}
+.leadhdr{font-size:3.4vh;font-weight:800;color:#fff7ed;background:#16a34a55;border:2px solid #22c55e;border-radius:1.6vh;padding:1vh 2.2vh;margin-left:1.5vw;white-space:nowrap;box-shadow:0 0 3vh #22c55e55;animation:leadpulse 2.4s ease-in-out infinite}
+@keyframes leadpulse{50%{box-shadow:0 0 6vh #22c55eaa}}
+.leadhdr b{color:#86efac;font-size:1.15em}
+.team.lead{border:3px solid #22c55e;box-shadow:0 0 4vh #22c55e88;background:#ffffff22}
+.team.lead .n::after{content:'  ● CURRENT BIDDER';color:#86efac;font-size:2vh;font-weight:900}
 .team.top{border-color:#fde68a;box-shadow:0 0 3vh #fb923c66;background:#ffffff1c}
 .team img{width:6.5vh;height:6.5vh;object-fit:contain;border-radius:1vh;background:#fff2;flex-shrink:0}
 .team .n{font-weight:800;font-size:2.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -95,7 +101,7 @@ function showMsg(t){$('root').innerHTML=`<div class=msg>${esc(t)}</div>`;built=f
 function build(l){
  $('root').innerHTML=`<div class=wrap>
   <header>${l.logo?`<img class=lg src="${l.logo}" alt="">`:''}<h1>${esc(l.name)}</h1>
-  <div class=live><span class=dot></span>LIVE AUCTION</div><button class=sbtn onclick="showSold()">Results: sold &amp; unsold</button><div class=brand>CricAuctionMate</div></header>
+  <div class=live><span class=dot></span><span id=astat>LIVE AUCTION</span></div><span class=leadhdr id=leadhdr></span><span class=tmrb id=tmr></span><button class=sbtn onclick="showSold()">Results: sold &amp; unsold</button><div class=brand>CricAuctionMate</div></header>
   <main><section class=stage id=stage></section><section class=teams id=teams></section></main>
   <footer><span class=tick id=tick></span></footer></div>`;
  built=true; stageKey=null;
@@ -144,7 +150,8 @@ function showSquad(tid){
 function renderTeams(l){
  const rows=l.teams.map(t=>({t,...stats(l,t.id)}));
  const max=Math.max(1,...rows.map(r=>r.left));
- const html=rows.map(r=>`<div class="team ${r.t.id===lastTeam?'top':''}" onclick="showSquad('${r.t.id}')">
+ const lead=state&&state.top?state.top.teamId:null;
+ const html=rows.map(r=>`<div class="team ${r.t.id===lastTeam?'top':''} ${r.t.id===lead?'lead':''}" onclick="showSquad('${r.t.id}')">
   ${r.t.logo?`<img src="${r.t.logo}" alt="">`:'<div style="width:6.5vh;flex-shrink:0"></div>'}
   <div style="flex:1;min-width:0"><div class=n>${esc(r.t.name)}</div>
   <div class=p>${money(r.left)}</div>
@@ -158,6 +165,8 @@ function render(){
  const pool=l.players.filter(p=>p.status!=='sold');
  const cur=l.players.find(p=>p.id===l.cur&&p.status!=='sold');
  renderStage(l,cur,pool);
+ $('astat').textContent=l.ended?'AUCTION ENDED':(l.paused?'⏸ PAUSED':'LIVE AUCTION');
+ $('leadhdr').innerHTML=(l.top&&l.cur&&!l.ended)?`🏆 Current bidder: <b>${esc(l.top.team)}</b> · ${money(l.top.amount)}`:'';
  renderTeams(l);
  const sold=l.players.filter(p=>p.status==='sold').length;
  const txt=`Sold so far: ${sold} · Players left: ${pool.length}`+(pool.length?` · Up next: ${pool.slice(0,10).map(pname).join(' · ')}`:'')+` · ${l.name} · CricAuctionMate ·   `;
@@ -187,7 +196,8 @@ async function fetchLeague(){
  if(PUBLIC){
   const r=await fetch('/api/public/'+encodeURIComponent(TOKEN));
   if(!r.ok) return {error:r.status===404?'This auction link is not valid.':'Could not load the auction.'};
-  const j=await r.json(); const lg={...j.league,players:j.players}; return {lg};
+  const j=await r.json(); const lg={...j.league,players:j.players};
+  lg.timerEnd=j.league.timerLeft!=null?Date.now()+j.league.timerLeft:null; lg.top=j.league.top||null; return {lg};
  }
  const q=K?'&k='+encodeURIComponent(K):'';
  const r=await fetch('/api/col?path=leagues'+q,{credentials:'same-origin'});
@@ -196,6 +206,10 @@ async function fetchLeague(){
  if(!lg) return {error:'Auction not found.'};
  const pr=await fetch('/api/col?path=leagues/'+encodeURIComponent(TOKEN)+'/players'+q,{credentials:'same-origin'}).then(x=>x.json());
  lg.players=pr.docs.map(d=>({...d.data,id:d.id})).sort((a,b)=>a.seq-b.seq);
+ lg.timerEnd=lg.timerOn&&lg.cur&&lg.curAt?lg.curAt+(lg.timerSec||30)*1000:null;
+ const bd=await fetch('/api/col?path=leagues/'+encodeURIComponent(TOKEN)+'/bids'+q,{credentials:'same-origin'}).then(x=>x.json()).catch(()=>({docs:[]}));
+ const b=bd.docs&&bd.docs[0]&&bd.docs[0].data;
+ lg.top=(lg.managerBids&&b&&b.pid===lg.cur)?{amount:b.amount,teamId:b.team,team:(lg.teams.find(t=>t.id===b.team)||{}).name||''}:null;
  return {lg};
 }
 async function load(){
@@ -212,5 +226,7 @@ async function load(){
 }
 document.addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
 load(); setInterval(load,1500);
+setInterval(()=>{const el=document.getElementById('tmr');if(!el||!state||!state.timerEnd||!state.cur){if(el)el.textContent='';return}
+ const left=state.timerEnd-Date.now();el.textContent=left>0?Math.ceil(left/1000)+'s':'Time up';},250);
 </script>
 </body></html>
