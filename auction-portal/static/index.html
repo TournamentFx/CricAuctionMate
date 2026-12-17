@@ -68,6 +68,8 @@ img.zoomable,.photo-empty{width:180px;height:180px;object-fit:cover;border-radiu
 .brand-name b{color:#fde68a;font-weight:800}
 .brand-name span{color:#fff7ed}
 .brand-who{margin-left:auto;font-size:13px;opacity:.9}
+.brand-link{margin-left:auto;color:#fff7ed;font-size:14px;font-weight:700;text-decoration:none;background:#ffffff26;border-radius:999px;padding:6px 12px}
+.brand-link:hover{background:#ffffff40}
 .brand-who a{color:#fde68a}
 .hero{background:linear-gradient(135deg,#9a3412,#c2410c 60%,#ea580c);color:#fff;border-radius:14px;padding:18px;margin:12px 0}
 .hero p{margin:4px 0 0;opacity:.9}
@@ -206,7 +208,7 @@ body.landing .brand-logo{animation:bob 3.2s ease-in-out infinite}
 </style></head>
 <body>
 <noscript><h1>CricAuctionMate: cricket player auction software</h1><p>Create leagues, add teams with logos, collect players with custom forms, run a live auction with budgets and a spin wheel, and export PDF squad reports. Please enable JavaScript to use the app.</p></noscript>
-<header class=brand><img src="/logo.svg" alt="" class=brand-logo><span class=brand-name>Cric<b>Auction</b><span style="color:#fff7ed">Mate</span></span><span class=brand-who id=who></span></header>
+<header class=brand><img src="/logo.svg" alt="" class=brand-logo><span class=brand-name>Cric<b>Auction</b><span style="color:#fff7ed">Mate</span></span><a class=brand-link href="/overlay">Overlay maker</a><span class=brand-who id=who></span></header>
 <div id="app"><p class=mut>Loading…</p></div>
 <div id="toast"></div>
 <script>
@@ -849,9 +851,11 @@ function viewPlayer(pid){
  m.onclick=e=>{if(e.target===m)closeModal()};
  m.innerHTML=`<div class=box><div class=row><h2 style="margin:0">${esc(pname(p)||'Player')}</h2><button class="ghost keep" onclick="closeModal()">Close</button></div>
  <div class=row style="margin-top:12px;align-items:flex-start">${p.photo?`<img src="${p.photo}" class=zoomable title="Click to zoom" onclick="zoomPhoto('${p.id}')">`:'<div class=photo-empty>No photo</div>'}
- <dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div></div>`;
+ <dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+</div>`;
  document.body.appendChild(m);
 }
+
 function closeModal(){document.getElementById('modal')?.remove();document.getElementById('zoom')?.remove()}
 function zoomPhoto(pid){
  const p=(PLAYERS[LID]||[]).find(x=>x.id===pid);if(!p||!p.photo)return;

@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Match Overlay Maker</title>
+<meta name="claude:search" content="Tool to upload a photo and add editable sports overlays such as man of the match, scoreboard, neon, gold ribbon, spotlight, frame, glass card, vintage poster and scorecard designs, then download the result as a PNG.">
+<style>
+:root{--bg:#f5f5f7;--panel:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#e2e2e6;--btn:#1d1d1f;--btnText:#fff;color-scheme:light}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#0e0e10;--panel:#1c1c1e;--text:#f2f2f7;--muted:#98989f;--line:#333;--btn:#f2f2f7;--btnText:#111;color-scheme:dark}
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);
+  display:grid;grid-template-columns:330px 1fr;min-height:100vh}
+@media (max-width:860px){body{grid-template-columns:1fr}}
+.panel{background:var(--panel);border-right:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+h1{font-size:18px;margin:0 0 4px}
+.sec{color:var(--muted);font-size:12px;font-weight:600;display:flex;flex-direction:column;gap:4px}
+input[type=text],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+input[type=color]{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px}
+input[type=range]{width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{display:block;text-align:center;padding:10px;border-radius:8px;background:var(--btn);color:var(--btnText);cursor:pointer;font-weight:600;font-size:14px;border:0;font-family:inherit}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.hint{color:var(--muted);font-size:12px;margin:0}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tpl{background:var(--bg);border:2px solid transparent;border-radius:10px;padding:4px;cursor:pointer;color:var(--text);font:600 11px/1.2 system-ui,sans-serif;text-align:center;display:flex;flex-direction:column;gap:4px}
+.tpl canvas{width:100%;height:auto;display:block;border-radius:6px}
+.tpl.active{border-color:var(--btn)}
+main{display:flex;align-items:center;justify-content:center;padding:24px;min-width:0}
+#stage{width:100%;display:flex;justify-content:center}
+#c{width:100%;max-width:720px;max-height:82vh;height:auto;display:block;object-fit:contain;border-radius:10px;
+  box-shadow:0 10px 30px rgba(0,0,0,.25);touch-action:none;cursor:grab;background:#000}
+#c.dragging{cursor:grabbing}
+#c.drop{outline:2px dashed var(--muted);outline-offset:-10px}
+</style>
+</head>
+<body>
+<aside class="panel">
+  <h1>Match Overlay Maker</h1>
+
+  <label class="btn" for="file">Upload photo</label>
+  <input type="file" id="file" accept="image/*" hidden>
+
+  <div class="sec">Choose a style
+    <div class="gallery" id="gallery"></div>
+  </div>
+  <input type="hidden" id="template" value="motm">
+
+  <label class="sec">Format
+    <select id="format" class="ctl">
+      <option value="portrait">Portrait 1080 × 1350</option>
+      <option value="square">Square 1080 × 1080</option>
+      <option value="landscape">Landscape 1920 × 1080</option>
+    </select>
+  </label>
+
+  <label class="sec">Headline
+    <input class="ctl" id="headline" type="text" value="MAN OF THE MATCH">
+  </label>
+
+  <label class="sec">Main text (player / title)
+    <input class="ctl" id="main" type="text" value="Player Name">
+  </label>
+
+  <div class="row">
+    <label class="sec">Player's team <input class="ctl" id="ta" type="text" value="Team A"></label>
+    <label class="sec">Score A <input class="ctl" id="sa" type="text" value="182/4"></label>
+  </div>
+  <div class="row">
+    <label class="sec">Playing against <input class="ctl" id="tb" type="text" value="Team B"></label>
+    <label class="sec">Score B <input class="ctl" id="sb" type="text" value="171/8"></label>
+  </div>
+
+  <div class="row">
+    <label class="sec">Runs scored <input class="ctl" id="runs" type="text" placeholder="optional"></label>
+    <label class="sec">Wickets taken <input class="ctl" id="wkts" type="text" placeholder="optional"></label>
+  </div>
+  <p class="hint">Optional. If you fill either box, the player's stats replace the team scores on the design.</p>
+
+  <label class="sec">Detail line
+    <input class="ctl" id="detail" type="text" value="Final · Stadium Name · 17 Dec 2026">
+  </label>
+
+  <label class="sec">Accent colour
+    <input class="ctl" id="accent" type="color" value="#f5b400">
+  </label>
+
+  <label class="sec">Photo zoom
+    <input id="zoom" type="range" min="1" max="3" step="0.01" value="1">
+  </label>
+  <p class="hint">Drag the photo on the preview to reposition it. Text resizes automatically so nothing overflows.</p>
+
+  <button class="btn ghost" id="clear" type="button">Remove photo</button>
+  <button class="btn" id="dl" type="button">Download PNG</button>
+</aside>
+
+<main>
+  <div id="stage"><canvas id="c"></canvas></div>
+</main>
+
+<script>
+const FORMATS = { portrait:[1080,1350], square:[1080,1080], landscape:[1920,1080] };
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+let ctx = canvas.getContext('2d');
+const state = { img:null, zoom:1, panX:0, panY:0 };
+const FONT = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+
+/* ---------- text & shape helpers ---------- */
+function setFont(weight, size){ ctx.font = `${weight} ${size}px ${FONT}`; }
+
+function fitSize(text, maxW, size, weight){
+  let s = size;
+  setFont(weight, s);
+  while (ctx.measureText(text).width > maxW && s > 12){ s -= 2; setFont(weight, s); }
+  return s;
+}
+
+function txt(text, x, y, o){
+  text = String(text ?? '');
+  const w = o.weight || 800;
+  const s = fitSize(text, o.maxW || Infinity, o.size, w);
+  setFont(w, s);
+  ctx.fillStyle = o.color || '#fff';
+  ctx.textAlign = o.align || 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, x, y);
+}
+
+function pill(text, x, y, k, accent){
+  const size = 40*k;
+  setFont(800, size);
+  const w = ctx.measureText(text).width + 60*k;
+  const h = 72*k;
+  ctx.fillStyle = accent;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, h/2); ctx.fill();
+  txt(text, x + 30*k, y + h/2 + size*0.36, { size, weight:800, color:'#111' });
+}
+
+function bottomShade(W, H, from, alpha){
+  const g = ctx.createLinearGradient(0, H*from, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${alpha})`);
+  ctx.fillStyle = g; ctx.fillRect(0, H*from, W, H*(1-from));
+}
+
+function topShade(W, H, to, alpha){
+  const g = ctx.createLinearGradient(0, 0, 0, H*to);
+  g.addColorStop(0, `rgba(0,0,0,${alpha})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H*to);
+}
+
+function star(cx, cy, r, color){
+  ctx.fillStyle = color; ctx.beginPath();
+  for (let i = 0; i < 10; i++){
+    const rad = i % 2 ? r*0.45 : r;
+    const ang = -Math.PI/2 + i*Math.PI/5;
+    const x = cx + rad*Math.cos(ang), y = cy + rad*Math.sin(ang);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+const scoreStr = () => ($('sa').value && $('sb').value) ? `${$('sa').value}  –  ${$('sb').value}` : 'vs';
+const statsOn = () => !!($('runs').value.trim() || $('wkts').value.trim());
+const statLine = () => {
+  const parts = [`${$('ta').value}  vs  ${$('tb').value}`];
+  if ($('runs').value.trim()) parts.push(`${$('runs').value.trim()} runs`);
+  if ($('wkts').value.trim()) parts.push(`${$('wkts').value.trim()} wickets`);
+  return parts.join('   ·   ');
+};
+const teamLine = () => statsOn() ? statLine() : `${$('ta').value}   ${scoreStr()}   ${$('tb').value}`;
+const headUp   = () => $('headline').value.toUpperCase();
+
+/* ---------- photo layer ---------- */
+function photoDims(W, H){
+  const iw = state.img.naturalWidth, ih = state.img.naturalHeight;
+  const sc = Math.max(W/iw, H/ih) * state.zoom;
+  return { dw: iw*sc, dh: ih*sc };
+}
+
+function drawPhoto(W, H){
+  if (!state.img){
+    const g = ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,'#2b2d42'); g.addColorStop(1,'#8d99ae');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    txt('Upload or drop a photo', W/2, H*0.45, { size:W*0.05, weight:600, maxW:W*0.8, align:'center', color:'rgba(255,255,255,.75)' });
+    return;
+  }
+  const { dw, dh } = photoDims(W, H);
+  const x = (W - dw)/2 + state.panX * (dw - W)/2;
+  const y = (H - dh)/2 + state.panY * (dh - H)/2;
+  ctx.drawImage(state.img, x, y, dw, dh);
+}
+
+/* ---------- templates ----------
+   k = size unit, scaled so the design looks the same in every format */
+const TEMPLATES = {
+
+  motm(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.45, 0.9);
+    pill(headUp(), W*0.06, H*0.6, k, a);
+    txt($('main').value, W*0.06, H*0.74, { size:120*k, weight:900, maxW:W*0.88 });
+    txt(teamLine(), W*0.06, H*0.82, { size:56*k, weight:600, maxW:W*0.88, color:'#e5e5ea' });
+    txt($('detail').value, W*0.06, H*0.88, { size:40*k, weight:500, maxW:W*0.88, color:a });
+  },
+
+  scoreboard(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    const barY = H*0.78;
+    ctx.fillStyle = 'rgba(12,14,24,0.92)'; ctx.fillRect(0, barY, W, H-barY);
+    ctx.fillStyle = a; ctx.fillRect(0, barY, W, 10*k);
+    pill(headUp(), W*0.06, barY - 96*k, k, a);
+    txt($('ta').value, W*0.06, H*0.87, { size:72*k, weight:800, maxW:W*0.3 });
+    txt($('tb').value, W*0.94, H*0.87, { size:72*k, weight:800, maxW:W*0.3, align:'right' });
+    const mid = statsOn()
+      ? `${$('runs').value.trim() || '–'} R  ·  ${$('wkts').value.trim() || '–'} W`
+      : `${$('sa').value}  –  ${$('sb').value}`;
+    txt(mid, W/2, H*0.885, { size:110*k, weight:900, maxW:W*0.3, align:'center', color:a });
+    txt($('detail').value, W/2, H*0.96, { size:36*k, weight:500, maxW:W*0.9, align:'center', color:'#c7c7cc' });
+  },
+
+  title(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.5, 0.85);
+    ctx.fillStyle = a; ctx.fillRect(W*0.06, H*0.66, 14*k, H*0.22);
+    txt(headUp(), W*0.1, H*0.72, { size:44*k, weight:800, maxW:W*0.85, color:a });
+    txt($('main').value, W*0.1, H*0.8, { size:100*k, weight:900, maxW:W*0.85 });
+    txt(`${$('ta').value} vs ${$('tb').value}  ·  ${$('detail').value}`, W*0.1, H*0.88, { size:44*k, weight:500, maxW:W*0.85, color:'#ddd' });
+  },
+
+  neon(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.4, 0.92);
+    ctx.save();
+    ctx.shadowColor = a; ctx.shadowBlur = 40*k;
+    txt(headUp(), W/2, H*0.66, { size:60*k, weight:800, color:a, align:'center', maxW:W*0.9 });
+    txt($('main').value, W/2, H*0.77, { size:130*k, weight:900, maxW:W*0.9, align:'center' });
+    ctx.restore();
+    ctx.fillStyle = a; ctx.fillRect(W*0.2, H*0.79, W*0.6, 4*k);
+    txt(teamLine(), W/2, H*0.85, { size:50*k, weight:600, maxW:W*0.9, align:'center' });
+    txt($('detail').value, W/2, H*0.91, { size:34*k, weight:500, maxW:W*0.9, align:'center', color:'#ccc' });
+  },
+
+  trophy(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.5, 0.7);
+    const y = H*0.6, h = 130*k;
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, a); g.addColorStop(0.5, '#fff4c2'); g.addColorStop(1, a);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.lineTo(W-50*k, y+h/2); ctx.lineTo(W, y+h);
+    ctx.lineTo(0, y+h); ctx.lineTo(50*k, y+h/2); ctx.closePath(); ctx.fill();
+    txt(headUp(), W/2, y + h/2 + 70*k*0.36, { size:70*k, weight:900, color:'#111', align:'center', maxW:W*0.7 });
+    star(W*0.12, y+h/2, 28*k, '#111');
+    star(W*0.88, y+h/2, 28*k, '#111');
+    txt($('main').value, W/2, H*0.76, { size:120*k, weight:900, align:'center', maxW:W*0.9 });
+    txt(teamLine(), W/2, H*0.84, { size:46*k, weight:600, align:'center', maxW:W*0.9, color:'#f1f1f1' });
+    txt($('detail').value, W/2, H*0.9, { size:34*k, weight:500, align:'center', maxW:W*0.9, color:a });
+  },
+
+  diagonal(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.5, 0.5);
+    txt(headUp(), W*0.06, H*0.6, { size:48*k, weight:800, color:a, maxW:W*0.88 });
+    ctx.fillStyle = a;
+    ctx.beginPath();
+    ctx.moveTo(0, H*0.66); ctx.lineTo(W, H*0.6); ctx.lineTo(W, H*0.72); ctx.lineTo(0, H*0.78);
+    ctx.closePath(); ctx.fill();
+    txt($('main').value, W*0.06, H*0.74, { size:110*k, weight:900, maxW:W*0.88, color:'#111' });
+    txt(teamLine(), W*0.06, H*0.86, { size:50*k, weight:600, maxW:W*0.88, color:'#fff' });
+    txt($('detail').value, W*0.06, H*0.92, { size:34*k, weight:500, maxW:W*0.88, color:'#ccc' });
+  },
+
+  spotlight(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    const g = ctx.createRadialGradient(W/2, H*0.42, W*0.15, W/2, H*0.42, W*0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.88)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    txt(headUp(), W/2, H*0.12, { size:54*k, weight:800, color:a, align:'center', maxW:W*0.8 });
+    ctx.fillStyle = a; ctx.fillRect(W*0.35, H*0.135, W*0.3, 3*k);
+    txt($('main').value, W/2, H*0.8, { size:140*k, weight:900, align:'center', maxW:W*0.9 });
+    txt(teamLine(), W/2, H*0.87, { size:46*k, weight:600, align:'center', maxW:W*0.9, color:'#fff' });
+    txt($('detail').value, W/2, H*0.93, { size:34*k, weight:500, align:'center', maxW:W*0.9, color:a });
+  },
+
+  frame(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    topShade(W, H, 0.25, 0.6);
+    bottomShade(W, H, 0.55, 0.75);
+    const i = 36*k;
+    ctx.strokeStyle = a; ctx.lineWidth = 5*k;
+    ctx.strokeRect(i, i, W-2*i, H-2*i);
+    ctx.lineWidth = 14*k; const L = 110*k;
+    [[i,i,1,1],[W-i,i,-1,1],[i,H-i,1,-1],[W-i,H-i,-1,-1]].forEach(([x,y,dx,dy]) => {
+      ctx.beginPath(); ctx.moveTo(x, y+dy*L); ctx.lineTo(x, y); ctx.lineTo(x+dx*L, y); ctx.stroke();
+    });
+    txt(headUp(), W/2, H*0.12, { size:64*k, weight:800, color:a, align:'center', maxW:W*0.75 });
+    txt($('main').value, W/2, H*0.76, { size:120*k, weight:900, align:'center', maxW:W*0.85 });
+    txt(teamLine(), W/2, H*0.84, { size:46*k, weight:600, align:'center', maxW:W*0.85, color:'#f2f2f2' });
+    txt($('detail').value, W/2, H*0.9, { size:34*k, weight:500, align:'center', maxW:W*0.85, color:'#ddd' });
+  },
+
+  glass(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.4, 0.5);
+    const x = W*0.06, y = H*0.6, w = W*0.88, h = H*0.3, r = 36*k, pad = 48*k;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3*k;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.stroke();
+    txt(headUp(), x+pad, y+h*0.24, { size:40*k, weight:800, color:a, maxW:w-2*pad });
+    txt($('main').value, x+pad, y+h*0.5, { size:100*k, weight:900, maxW:w-2*pad });
+    txt(teamLine(), x+pad, y+h*0.7, { size:42*k, weight:600, maxW:w-2*pad, color:'#f0f0f5' });
+    txt($('detail').value, x+pad, y+h*0.88, { size:30*k, weight:500, maxW:w-2*pad, color:'#e0e0e8' });
+  },
+
+  poster(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.55, 0.8);
+    ctx.fillStyle = a; ctx.fillRect(0, 0, W, H*0.2);
+    txt(headUp(), W/2, H*0.135, { size:96*k, weight:900, color:'#111', align:'center', maxW:W*0.9 });
+    txt(teamLine(), W/2, H*0.74, { size:50*k, weight:700, align:'center', maxW:W*0.9, color:a });
+    ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(0, H*0.82, W, H*0.18);
+    txt($('main').value, W/2, H*0.9, { size:96*k, weight:900, align:'center', maxW:W*0.9 });
+    txt($('detail').value, W/2, H*0.97, { size:32*k, weight:500, align:'center', maxW:W*0.9, color:'#ccc' });
+  },
+
+  stats(W, H, a){
+    const k = Math.min(W/1080, H/1350);
+    bottomShade(W, H, 0.42, 0.85);
+    const px = W*0.06, py = H*0.66, pw = W*0.88, ph = H*0.22;
+    txt($('main').value, px, H*0.54, { size:100*k, weight:900, maxW:pw });
+    pill(headUp(), px, py - 92*k, k, a);
+    ctx.fillStyle = 'rgba(10,12,20,0.9)';
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 28*k); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(W/2 - 2*k, py + ph*0.18, 4*k, ph*0.64);
+    const L = px + pw*0.25, R = px + pw*0.75;
+    const on = statsOn();
+    txt(on ? 'RUNS' : $('ta').value, L, py + ph*0.36, { size:(on ? 44 : 54)*k, weight:800, align:'center', maxW:pw*0.42 });
+    txt(on ? 'WICKETS' : $('tb').value, R, py + ph*0.36, { size:(on ? 44 : 54)*k, weight:800, align:'center', maxW:pw*0.42 });
+    txt(on ? ($('runs').value.trim() || '–') : $('sa').value, L, py + ph*0.86, { size:130*k, weight:900, align:'center', maxW:pw*0.42, color:a });
+    txt(on ? ($('wkts').value.trim() || '–') : $('sb').value, R, py + ph*0.86, { size:130*k, weight:900, align:'center', maxW:pw*0.42 });
+    txt(statsOn() ? `${$('ta').value} vs ${$('tb').value}  ·  ${$('detail').value}` : $('detail').value, W/2, py + ph + 60*k, { size:36*k, weight:500, align:'center', maxW:pw, color:'#ddd' });
+  }
+};
+
+const TPL = [
+  ['motm','Man of the Match'], ['scoreboard','Scoreboard'], ['title','Lower third'],
+  ['neon','Neon glow'], ['trophy','Gold ribbon'], ['diagonal','Diagonal slash'],
+  ['spotlight','Spotlight'], ['frame','Gilded frame'], ['glass','Glass card'],
+  ['poster','Vintage poster'], ['stats','Scorecard']
+];
+
+/* ---------- painting ---------- */
+// draws photo + template into any canvas, temporarily swapping the drawing context
+function paint(target, key, W, H){
+  target.width = W; target.height = H;
+  const prev = ctx;
+  ctx = target.getContext('2d');
+  try {
+    drawPhoto(W, H);
+    TEMPLATES[key](W, H, $('accent').value);
+  } finally { ctx = prev; }
+}
+
+const thumbs = [];
+function buildGallery(){
+  const g = $('gallery');
+  TPL.forEach(([key, name]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'tpl'; btn.dataset.key = key;
+    const cv = document.createElement('canvas');
+    const span = document.createElement('span'); span.textContent = name;
+    btn.append(cv, span);
+    btn.addEventListener('click', () => { $('template').value = key; render(); });
+    g.appendChild(btn);
+    thumbs.push({ key, cv, btn });
+  });
+}
+
+function renderThumbs(){
+  const [fw, fh] = FORMATS[$('format').value];
+  const tw = 300, th = Math.round(300*fh/fw);
+  const current = $('template').value;
+  thumbs.forEach(t => {
+    paint(t.cv, t.key, tw, th);
+    t.btn.classList.toggle('active', t.key === current);
+  });
+}
+
+function render(){
+  const [W, H] = FORMATS[$('format').value];
+  canvas.width = W; canvas.height = H;
+  ctx = canvas.getContext('2d');
+  drawPhoto(W, H);
+  TEMPLATES[$('template').value](W, H, $('accent').value);
+  renderThumbs();
+}
+
+/* ---------- loading ---------- */
+function loadFile(file){
+  if (!file || !file.type.startsWith('image/')) return;
+  const im = new Image();
+  im.onload = () => {
+    state.img = im; state.zoom = 1; state.panX = 0; state.panY = 0;
+    $('zoom').value = 1;
+    URL.revokeObjectURL(im.src);
+    render();
+  };
+  im.src = URL.createObjectURL(file);
+}
+
+$('file').addEventListener('change', e => loadFile(e.target.files[0]));
+$('clear').addEventListener('click', () => { state.img = null; render(); });
+
+['dragenter','dragover'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault(); canvas.classList.add('drop');
+}));
+['dragleave','drop'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault(); canvas.classList.remove('drop');
+}));
+document.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+
+/* ---------- controls ---------- */
+document.querySelectorAll('.ctl').forEach(el => {
+  el.addEventListener('input', render);
+  el.addEventListener('change', render);
+});
+$('zoom').addEventListener('input', e => { state.zoom = parseFloat(e.target.value); render(); });
+
+/* ---------- drag to reposition ---------- */
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  if (!state.img) return;
+  drag = { x: e.clientX, y: e.clientY, px: state.panX, py: state.panY };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add('dragging');
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || !state.img) return;
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
+  const { dw, dh } = photoDims(canvas.width, canvas.height);
+  const rx = (dw - canvas.width)/2, ry = (dh - canvas.height)/2;
+  if (rx > 0) state.panX = Math.max(-1, Math.min(1, drag.px + (e.clientX - drag.x)*sx / rx));
+  if (ry > 0) state.panY = Math.max(-1, Math.min(1, drag.py + (e.clientY - drag.y)*sy / ry));
+  render();
+});
+const endDrag = () => { drag = null; canvas.classList.remove('dragging'); };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+/* ---------- export ---------- */
+$('dl').addEventListener('click', () => {
+  render();
+  const slug = ($('main').value || 'overlay').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'overlay';
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${slug}-${$('template').value}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+});
+
+buildGallery();
+render();
+</script>
+</body>
+</html>
