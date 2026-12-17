@@ -251,6 +251,11 @@ def sitemap_xml():
     return body, 200, {'Content-Type': 'application/xml'}
 
 
+@app.get('/overlay')
+def overlay_page():
+    return send_from_directory(app.static_folder, 'overlay.html')
+
+
 @app.get('/healthz')
 def healthz():
     """Tiny page for uptime monitors (e.g. UptimeRobot) to ping and keep the free service awake."""
